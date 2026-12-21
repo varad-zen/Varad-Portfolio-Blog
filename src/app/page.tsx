@@ -11,6 +11,7 @@ import { ProgressBand } from "@/components/portfolio/ProgressBand";
 import { Reveal } from "@/components/portfolio/Reveal";
 import { ScrollTicker } from "@/components/portfolio/ScrollTicker";
 import { ShadedButton } from "@/components/portfolio/ShadedButton";
+import { StatsCounterBand } from "@/components/portfolio/StatsCounterBand";
 import { WorkLedger } from "@/components/portfolio/WorkLedger";
 import { StudioTape } from "@/components/portfolio/StudioTape";
 
@@ -195,9 +196,21 @@ export default async function HomePage() {
           <WorkLedger projects={projects} />
         </Reveal>
 
+        {/* Live Scroll-Triggered Journey Counters */}
+        <StatsCounterBand
+          days={journey.day}
+          weeks={journey.week}
+          vlogsCount={posts.length}
+          projectsCount={projects.length}
+        />
+
         {/* 03 // Timecoded Vlogs & Essays (The Studio Tape) */}
         <Reveal>
-          <StudioTape posts={posts} />
+          <StudioTape
+            posts={posts}
+            currentDayPadded={journey.dayPadded}
+            currentWeekPadded={journey.weekPadded}
+          />
         </Reveal>
       </main>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Post } from "@/types/database";
 import { formatPostDate, getEmbedUrl } from "@/lib/video";
 import { MarkdownPaper } from "@/components/MarkdownPaper";
@@ -9,19 +10,47 @@ import { ShadedButton } from "@/components/portfolio/ShadedButton";
 
 interface StudioTapeProps {
   posts: Post[];
+  currentDayPadded: string;
+  currentWeekPadded: string;
 }
 
-export function StudioTape({ posts }: StudioTapeProps) {
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const featuredPost = posts.find((p) => p.is_featured) ?? posts[0] ?? null;
-  const remainingPosts = posts.filter((p) => p.id !== featuredPost?.id);
+function getPostDayMeta(post: Post, index: number, total: number) {
+  const dayNum = Math.max(1, total - index);
+  const weekNum = Math.max(1, Math.floor((dayNum - 1) / 7) + 1);
+  const wk =
+    post.week_number && post.week_number <= weekNum ? post.week_number : weekNum;
+  const dayPadded = String(dayNum).padStart(2, "0");
+  const weekPadded = String(wk).padStart(2, "0");
+  return {
+    dayPadded,
+    weekPadded,
+    stamp: `DAY ${dayPadded} · WK ${weekPadded}`,
+  };
+}
 
+export function StudioTape({
+  posts,
+  currentDayPadded,
+  currentWeekPadded,
+}: StudioTapeProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const openTimerRef = useRef<number | null>(null);
+
+  const [mounted, setMounted] = useState(false);
+  const [activePost, setActivePost] = useState<{
+    post: Post;
+    dayStamp: string;
+  } | null>(null);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
-  const [expandedPostIds, setExpandedPostIds] = useState<Record<string, boolean>>(() =>
-    featuredPost ? { [featuredPost.id]: true } : {}
-  );
-  const [showVideoPlayer, setShowVideoPlayer] = useState(false);
   const [parallaxY, setParallaxY] = useState(0);
+
+  useEffect(() => {
+    setMounted(true);
+    return () => {
+      if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -30,7 +59,8 @@ export function StudioTape({ posts }: StudioTapeProps) {
 
     const onScroll = () => {
       const rect = el.getBoundingClientRect();
-      const centerDelta = (rect.top + rect.height / 2 - window.innerHeight / 2) / window.innerHeight;
+      const centerDelta =
+        (rect.top + rect.height / 2 - window.innerHeight / 2) / window.innerHeight;
       setParallaxY(Math.max(-32, Math.min(32, centerDelta * 40)));
     };
 
@@ -39,40 +69,249 @@ export function StudioTape({ posts }: StudioTapeProps) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const toggleExpand = (id: string) => {
-    setExpandedPostIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  // Lock background scroll & support Escape key when full-viewport window is open
+  useEffect(() => {
+    if (!activePost) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActivePost(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [activePost]);
+
+  const openPostWindow = (post: Post, dayStamp: string) => {
+    if (openTimerRef.current) window.clearTimeout(openTimerRef.current);
+
+    const rowEl = rowRefs.current[post.id];
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    if (rowEl && !reducedMotion) {
+      const rect = rowEl.getBoundingClientRect();
+      const targetCenterY = window.innerHeight / 2;
+      const rowCenterY = rect.top + rect.height / 2;
+      const needsScroll = Math.abs(rowCenterY - targetCenterY) > 60;
+
+      if (needsScroll) {
+        rowEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        openTimerRef.current = window.setTimeout(() => {
+          setActiveChapterIdx(0);
+          setActivePost({ post, dayStamp });
+        }, 280);
+        return;
+      }
+    }
+
+    setActiveChapterIdx(0);
+    setActivePost({ post, dayStamp });
   };
 
   if (posts.length === 0) {
     return (
-      <section id="vlogs" className="bg-[#FFFFFF] border-t border-[#DFDBD0] py-16 sm:py-20">
+      <section
+        id="vlogs"
+        className="bg-[#FFFFFF] border-t border-[#DFDBD0] py-16 sm:py-20"
+      >
         <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C2450E] mb-2">
-            03 // TIMECODED VLOGS &amp; ESSAYS
+            03 // DAILY VLOGS &amp; NOTES
           </p>
           <h2 className="font-serif text-[32px] sm:text-[44px] leading-[1.1] text-[#191714] mb-6">
             The studio tape
           </h2>
-          <div className="border border-[#DFDBD0] bg-[#FAF7F0] p-6 font-mono text-[13px] text-[#57534E]">
-            No published logs on tape yet. Open STUDIO // ADMIN to publish your first entry.
+          <div className="border-2 border-[#191714] bg-[#FAF7F0] p-6 font-mono text-[13px] text-[#57534E] ink-shadow-sm">
+            No published logs on tape yet. Open STUDIO // ADMIN to publish your
+            Day {currentDayPadded} entry.
           </div>
         </div>
       </section>
     );
   }
 
-  const featuredChapters = Array.isArray(featuredPost?.chapters)
-    ? featuredPost.chapters
+  const modalChapters = Array.isArray(activePost?.post.chapters)
+    ? activePost.post.chapters
     : [];
-  const currentChapter = featuredChapters[activeChapterIdx] ?? null;
-  const playheadPercent =
-    featuredChapters.length > 0
-      ? Math.round(((activeChapterIdx + 1) / featuredChapters.length) * 100)
+  const currentModalChapter = modalChapters[activeChapterIdx] ?? null;
+  const modalPlayheadPct =
+    modalChapters.length > 0
+      ? Math.round(((activeChapterIdx + 1) / modalChapters.length) * 100)
       : 100;
-  const featuredEmbedUrl = getEmbedUrl(
-    featuredPost?.video_url,
-    currentChapter?.seconds ?? 0
+  const modalEmbedUrl = getEmbedUrl(
+    activePost?.post.video_url,
+    currentModalChapter?.seconds ?? 0
   );
+
+  const modalPortal =
+    mounted && activePost
+      ? createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={activePost.post.title}
+            onClick={() => setActivePost(null)}
+            className="fixed inset-0 z-[100] bg-[#191714]/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-backdrop-in"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[860px] max-h-[88vh] bg-[#FAF7F0] border-2 border-[#191714] flex flex-col overflow-hidden animate-modal-in"
+              style={{ boxShadow: "8px 8px 0px #191714" }}
+            >
+              {/* Window Titlebar */}
+              <div className="h-11 shrink-0 bg-[#191714] text-[#FAF7F0] px-4 flex items-center justify-between gap-3 border-b border-[#191714]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#C2450E] shrink-0" />
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#E5A93C] shrink-0 tabular-nums">
+                    {activePost.dayStamp} · {activePost.post.type}
+                  </span>
+                  <span className="text-[#5E5A53] hidden sm:inline">/</span>
+                  <span className="font-mono text-[11px] text-[#9C968B] truncate hidden sm:inline">
+                    {activePost.post.filename}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  data-cursor="CLOSE"
+                  onClick={() => setActivePost(null)}
+                  aria-label="Close window"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#22201D] hover:bg-[#C2450E] text-[#FAF7F0] border border-[#4D4840] font-mono text-[11px] transition-colors cursor-pointer shrink-0"
+                >
+                  <span className="hidden sm:inline text-[10px] opacity-80">
+                    ESC
+                  </span>
+                  <span className="text-[14px] leading-none">×</span>
+                </button>
+              </div>
+
+              {/* Scrollable Archival Paper Content */}
+              <div className="flex-1 min-h-0 overflow-y-auto paper-scroll p-6 sm:p-8">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-[#DFDBD0]">
+                  <span className="font-mono text-[11.5px] text-[#57534E] tabular-nums">
+                    {formatPostDate(activePost.post.published_at)}
+                    {activePost.post.duration
+                      ? ` · ${activePost.post.duration}`
+                      : ""}
+                  </span>
+                  {activePost.post.tags?.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {activePost.post.tags.map((tag) => (
+                        <span
+                          key={`${activePost.post.id}-modal-${tag}`}
+                          className="font-mono text-[11px] uppercase text-[#C2450E]"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+
+                <h3 className="font-serif text-[32px] sm:text-[40px] leading-[1.1] text-[#191714] mb-5">
+                  {activePost.post.title}
+                </h3>
+
+                {/* Interactive Chapter Scrubber inside Window */}
+                {modalChapters.length > 0 ? (
+                  <div className="bg-[#EFECE2] border border-[#191714] p-4 mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                      <div className="flex flex-wrap gap-2">
+                        {modalChapters.map((chap, idx) => {
+                          const isActive = idx === activeChapterIdx;
+                          return (
+                            <button
+                              key={`${activePost.post.id}-chap-${chap.time}-${chap.label}`}
+                              type="button"
+                              data-cursor="PLAY"
+                              onClick={() => setActiveChapterIdx(idx)}
+                              className={`font-mono text-[11px] px-3 py-1 cursor-pointer tabular-nums ink-shadow-sm ${
+                                isActive
+                                  ? "bg-[#C2450E] text-[#FFFFFF] border border-[#191714]"
+                                  : "bg-[#FFFFFF] text-[#191714] border border-[#191714]/40 hover:border-[#191714]"
+                              }`}
+                            >
+                              {chap.time} {chap.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {currentModalChapter ? (
+                        <span className="font-mono text-[11px] text-[#57534E] tabular-nums flex items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="inline-flex items-end gap-[2px] h-3"
+                          >
+                            <span className="w-[2px] h-full bg-[#C2450E] origin-bottom animate-eq-1" />
+                            <span className="w-[2px] h-full bg-[#C2450E] origin-bottom animate-eq-2" />
+                            <span className="w-[2px] h-full bg-[#C2450E] origin-bottom animate-eq-3" />
+                          </span>
+                          <span>
+                            {currentModalChapter.time}{" "}
+                            {currentModalChapter.label}
+                          </span>
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="w-full h-1.5 bg-[#DFDBD0] overflow-hidden">
+                      <div
+                        className="h-full bg-[#C2450E] transition-[width] duration-300 ease-out"
+                        style={{ width: `${modalPlayheadPct}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Embedded YouTube / Vimeo Video Player */}
+                {modalEmbedUrl ? (
+                  <div className="mb-6 border-2 border-[#191714] bg-[#191714] aspect-video w-full overflow-hidden">
+                    <iframe
+                      key={modalEmbedUrl}
+                      src={modalEmbedUrl}
+                      title={activePost.post.title}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                ) : null}
+
+                {/* Full Markdown Notes */}
+                <div className="bg-[#FFFFFF] border border-[#DFDBD0] p-5 sm:p-6">
+                  <MarkdownPaper
+                    content={
+                      activePost.post.content_md || activePost.post.summary
+                    }
+                  />
+                </div>
+
+                {/* Bottom Window Footer */}
+                <div className="flex items-center justify-between gap-3 pt-5 mt-6 border-t border-[#DFDBD0]">
+                  <span className="font-mono text-[11px] text-[#57534E]">
+                    {"// "}
+                    {activePost.post.filename}
+                  </span>
+                  <ShadedButton
+                    variant="secondary"
+                    cursorTag="CLOSE"
+                    onClick={() => setActivePost(null)}
+                    className="px-4 py-1.5 text-[11.5px] font-mono uppercase"
+                  >
+                    <span>Close Window ×</span>
+                  </ShadedButton>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
     <section
@@ -91,260 +330,145 @@ export function StudioTape({ posts }: StudioTapeProps) {
 
       <div className="relative z-10 max-w-[1200px] mx-auto px-4 sm:px-8">
         {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-6 border-b border-[#191714]">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#C2450E] mb-2">
-              03 // TIMECODED VLOGS &amp; ESSAYS
+              03 // DAILY VLOGS &amp; NOTES · DAY {currentDayPadded} · WK{" "}
+              {currentWeekPadded}
             </p>
             <h2 className="font-serif text-[32px] sm:text-[44px] leading-[1.1] text-[#191714]">
               The studio tape
             </h2>
           </div>
           <p className="font-mono text-[12px] text-[#57534E]">
-            Play chapters inline or expand Markdown notes
+            Click any tape slate to open its full window
           </p>
         </div>
 
-        {/* Featured Entry Row */}
-        {featuredPost ? (
-          <article className="py-8 border-b border-[#DFDBD0]">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono text-[11px] font-medium uppercase bg-[#C2450E] text-[#FFFFFF] px-2.5 py-0.5 tabular-nums">
-                  WK {String(featuredPost.week_number).padStart(2, "0")} · {featuredPost.type}
-                </span>
-                <span className="font-mono text-[12px] text-[#57534E] tabular-nums">
-                  {formatPostDate(featuredPost.published_at)}
-                  {featuredPost.duration ? ` · ${featuredPost.duration}` : ""}
-                </span>
-              </div>
+        {/* Horizontal Film-Slate Tiles */}
+        <div className="space-y-5">
+          {posts.map((post, idx) => {
+            const isLatest = idx === 0;
+            const meta = getPostDayMeta(post, idx, posts.length);
+            const hasVideo = Boolean(post.video_url);
+            const chapters = Array.isArray(post.chapters) ? post.chapters : [];
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                {featuredEmbedUrl ? (
-                  <ShadedButton
-                    variant="primary"
-                    cursorTag="PLAY"
-                    onClick={() => setShowVideoPlayer((prev) => !prev)}
-                    className="px-3.5 py-1.5 text-[11px] font-mono uppercase tracking-[0.05em]"
-                  >
-                    <span>
-                      {showVideoPlayer ? "HIDE VIDEO ▲" : "WATCH VLOG ▶"}
-                    </span>
-                  </ShadedButton>
-                ) : null}
-                <ShadedButton
-                  variant="secondary"
-                  cursorTag="NOTES"
-                  onClick={() => toggleExpand(featuredPost.id)}
-                  className="px-3.5 py-1.5 text-[11px] font-mono uppercase tracking-[0.05em]"
+            return (
+              <div
+                key={post.id}
+                ref={(el) => {
+                  rowRefs.current[post.id] = el;
+                }}
+              >
+                <DraftingSurface
+                  crosshairs
+                  showCoords
+                  cursorTag={hasVideo ? "WATCH" : "OPEN"}
+                  className={`border-2 transition-all duration-200 ${
+                    isLatest
+                      ? "bg-[#FAF7F0] border-[#191714] border-l-[5px] border-l-[#C2450E] ink-shadow-md"
+                      : "bg-[#FFFFFF] border-[#191714] ink-shadow-sm"
+                  }`}
                 >
-                  <span>
-                    {expandedPostIds[featuredPost.id]
-                      ? "HIDE NOTES ⌃"
-                      : "READ NOTES ⌄"}
-                  </span>
-                </ShadedButton>
-              </div>
-            </div>
-
-            <h3 className="font-serif text-[30px] sm:text-[36px] leading-[1.15] text-[#191714] mb-5">
-              {featuredPost.title}
-            </h3>
-
-            {/* Interactive Drafting Chapter Scrubber Deck */}
-            {featuredChapters.length > 0 ? (
-              <DraftingSurface
-                crosshairs
-                showCoords
-                cursorTag="DECK"
-                className="bg-[#EFECE2] border border-[#191714] p-4 mb-5 ink-shadow-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                  <div className="flex flex-wrap gap-2">
-                    {featuredChapters.map((chap, idx) => {
-                      const isActive = idx === activeChapterIdx;
-                      return (
-                        <button
-                          key={`${featuredPost.id}-${chap.time}-${chap.label}`}
-                          type="button"
-                          data-cursor="PLAY"
-                          onClick={() => {
-                            setActiveChapterIdx(idx);
-                            if (featuredEmbedUrl) setShowVideoPlayer(true);
-                          }}
-                          className={`font-mono text-[11px] px-3 py-1 cursor-pointer tabular-nums ink-shadow-sm ${
-                            isActive
-                              ? "bg-[#C2450E] text-[#FFFFFF] border border-[#191714]"
-                              : "bg-[#FFFFFF] text-[#191714] border border-[#191714]/40 hover:border-[#191714]"
-                          }`}
-                        >
-                          {chap.time} {chap.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {currentChapter ? (
-                    <span className="font-mono text-[11px] text-[#57534E] tabular-nums flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex items-end gap-[2px] h-3"
-                      >
-                        <span className="w-[2px] h-full bg-[#C2450E] origin-bottom animate-eq-1" />
-                        <span className="w-[2px] h-full bg-[#C2450E] origin-bottom animate-eq-2" />
-                        <span className="w-[2px] h-full bg-[#C2450E] origin-bottom animate-eq-3" />
-                      </span>
-                      <span>
-                        PLAYING // {currentChapter.time} {currentChapter.label}
-                      </span>
-                    </span>
-                  ) : null}
-                </div>
-
-                {/* Live Playhead Track */}
-                <div className="w-full h-1.5 bg-[#DFDBD0] overflow-hidden">
                   <div
-                    className="h-full bg-[#C2450E] transition-[width] duration-300 ease-out"
-                    style={{ width: `${playheadPercent}%` }}
-                  />
-                </div>
-              </DraftingSurface>
-            ) : null}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openPostWindow(post, meta.stamp)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openPostWindow(post, meta.stamp);
+                      }
+                    }}
+                    className="group grid grid-cols-1 md:grid-cols-12 cursor-pointer focus:outline-none"
+                  >
+                    {/* Left Slate Column: Big Day Stamp + Metadata */}
+                    <div className="md:col-span-3 bg-[#EFECE2]/70 archival-hatch border-b md:border-b-0 md:border-r border-[#191714]/20 p-5 flex flex-row md:flex-col justify-between items-center md:items-start gap-3">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <span
+                            className={`font-mono text-[10px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 ${
+                              isLatest
+                                ? "bg-[#C2450E] text-[#FFFFFF]"
+                                : "bg-[#191714] text-[#FAF7F0]"
+                            }`}
+                          >
+                            {isLatest ? "● LATEST" : `TAPE 0${posts.length - idx}`}
+                          </span>
+                          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#57534E]">
+                            {post.type}
+                          </span>
+                        </div>
+                        <p className="font-serif text-[32px] sm:text-[36px] leading-none text-[#191714] tabular-nums">
+                          Day {meta.dayPadded}
+                        </p>
+                        <p className="font-mono text-[11px] text-[#C2450E] mt-1 tabular-nums">
+                          WK {meta.weekPadded}
+                          {post.duration ? ` · ${post.duration}` : ""}
+                        </p>
+                      </div>
 
-            {/* Embedded YouTube / Vimeo Player */}
-            {showVideoPlayer && featuredEmbedUrl ? (
-              <div className="mb-5 border-2 border-[#191714] bg-[#191714] aspect-video w-full overflow-hidden animate-stage-in ink-shadow-md">
-                <iframe
-                  key={featuredEmbedUrl}
-                  src={featuredEmbedUrl}
-                  title={featuredPost.title}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : null}
+                      <div className="text-right md:text-left">
+                        <p className="font-mono text-[10.5px] text-[#57534E] tabular-nums">
+                          {formatPostDate(post.published_at)}
+                        </p>
+                        <p className="font-mono text-[10px] text-[#57534E]/75 truncate max-w-[160px] mt-0.5">
+                          {post.filename}
+                        </p>
+                      </div>
+                    </div>
 
-            {/* Expandable Inline Markdown Margin Notes */}
-            {expandedPostIds[featuredPost.id] ? (
-              <DraftingSurface
-                crosshairs={false}
-                spotlightColor="rgba(194, 69, 14, 0.06)"
-                className="bg-[#FAF7F0] border border-[#DFDBD0] p-5 sm:p-6 animate-stage-in"
-              >
-                <p className="font-mono text-[12px] text-[#57534E] mb-4 pb-2 border-b border-[#DFDBD0]">
-                  {"// "}
-                  {featuredPost.filename}
-                </p>
-                <MarkdownPaper content={featuredPost.content_md || featuredPost.summary} />
-              </DraftingSurface>
-            ) : (
-              <p className="font-sans text-[15px] leading-[24px] text-[#57534E] max-w-3xl">
-                {featuredPost.summary}
-              </p>
-            )}
-          </article>
-        ) : null}
+                    {/* Center Editorial Column */}
+                    <div className="md:col-span-7 p-5 sm:p-6 flex flex-col justify-between">
+                      <div>
+                        <h3 className="font-serif text-[26px] sm:text-[32px] leading-[1.14] text-[#191714] group-hover:text-[#C2450E] transition-all duration-200 group-hover:translate-x-1 mb-2.5">
+                          {post.title}
+                        </h3>
+                        <p className="font-sans text-[14.5px] leading-[23px] text-[#57534E] mb-4">
+                          {post.summary}
+                        </p>
+                      </div>
 
-        {/* Remaining Archive Rows with Cursor Shading */}
-        {remainingPosts.map((post) => {
-          const isExpanded = Boolean(expandedPostIds[post.id]);
-          const embedUrl = getEmbedUrl(post.video_url, 0);
-
-          return (
-            <DraftingSurface
-              key={post.id}
-              crosshairs={false}
-              spotlightColor="rgba(194, 69, 14, 0.075)"
-              className="border-b border-[#DFDBD0] -mx-3 px-3"
-            >
-              <article className="py-7">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-2.5">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-mono text-[11px] font-medium uppercase border border-[#191714] text-[#191714] px-2.5 py-0.5 tabular-nums">
-                      WK {String(post.week_number).padStart(2, "0")} · {post.type}
-                    </span>
-                    <span className="font-mono text-[12px] text-[#57534E] tabular-nums">
-                      {formatPostDate(post.published_at)}
-                      {post.duration ? ` · ${post.duration}` : ""}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    {post.tags?.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {post.tags.map((tag) => (
+                      {/* Tags + Chapter Preview Strip */}
+                      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#DFDBD0]">
+                        {post.tags?.map((tag) => (
                           <span
                             key={`${post.id}-${tag}`}
-                            className="font-mono text-[11px] uppercase text-[#C2450E]"
+                            className="font-mono text-[10.5px] uppercase px-2 py-0.5 bg-[#FBECE4] text-[#191714] border border-[#C2450E]/60"
                           >
                             #{tag}
                           </span>
                         ))}
+                        {chapters.length > 0 ? (
+                          <span className="font-mono text-[10.5px] text-[#57534E] ml-auto tabular-nums">
+                            {chapters.length} CHAPTERS ·{" "}
+                            {chapters[0]?.time} {chapters[0]?.label}
+                          </span>
+                        ) : null}
                       </div>
-                    ) : null}
-                    <button
-                      type="button"
-                      data-cursor="READ"
-                      onClick={() => toggleExpand(post.id)}
-                      className="font-mono text-[11px] uppercase tracking-[0.06em] px-2.5 py-1 border border-[#191714]/40 bg-[#FFFFFF] text-[#191714] hover:border-[#191714] cursor-pointer ink-shadow-sm"
-                    >
-                      {isExpanded ? "CLOSE ⌃" : "READ LOG ⌄"}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  data-cursor="READ"
-                  onClick={() => toggleExpand(post.id)}
-                  className="text-left group cursor-pointer block w-full"
-                >
-                  <h3 className="font-serif text-[26px] sm:text-[30px] leading-[1.2] text-[#191714] group-hover:text-[#C2450E] transition-all duration-200 group-hover:translate-x-1.5 mb-2">
-                    {post.title}
-                  </h3>
-                  <p className="font-sans text-[15px] leading-[24px] text-[#57534E] max-w-3xl">
-                    {post.summary}
-                  </p>
-                </button>
-
-                {isExpanded ? (
-                  <div className="mt-5 bg-[#FAF7F0] border border-[#191714] p-5 sm:p-6 animate-stage-in ink-shadow-sm">
-                    <div className="flex items-center justify-between gap-2 pb-2 mb-4 border-b border-[#DFDBD0]">
-                      <span className="font-mono text-[12px] text-[#57534E]">
-                        {"// "}
-                        {post.filename}
-                      </span>
-                      {embedUrl ? (
-                        <a
-                          href={post.video_url ?? "#"}
-                          target="_blank"
-                          rel="noreferrer"
-                          data-cursor="OPEN ↗"
-                          className="font-mono text-[11px] text-[#C2450E] hover:underline"
-                        >
-                          OPEN VIDEO ↗
-                        </a>
-                      ) : null}
                     </div>
-                    {embedUrl ? (
-                      <div className="mb-5 border border-[#191714] bg-[#191714] aspect-video w-full overflow-hidden">
-                        <iframe
-                          src={embedUrl}
-                          title={post.title}
-                          className="w-full h-full"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        />
-                      </div>
-                    ) : null}
-                    <MarkdownPaper content={post.content_md || post.summary} />
+
+                    {/* Right Action Column */}
+                    <div className="md:col-span-2 border-t md:border-t-0 md:border-l border-[#DFDBD0] p-4 sm:p-5 flex md:flex-col items-center justify-between md:justify-center gap-3 bg-[#FFFFFF]/60 group-hover:bg-[#FBECE4]/40 transition-colors">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#57534E] hidden md:block">
+                        {hasVideo ? "VIDEO + LOG" : "MARKDOWN"}
+                      </span>
+                      <span className="inline-flex items-center justify-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] px-3.5 py-2 border border-[#191714] bg-[#FFFFFF] text-[#191714] group-hover:bg-[#C2450E] group-hover:text-[#FFFFFF] transition-colors ink-shadow-sm whitespace-nowrap">
+                        <span>{hasVideo ? "WATCH" : "OPEN"}</span>
+                        <span className="transition-transform duration-200 group-hover:translate-x-0.5">
+                          {hasVideo ? "▶" : "↗"}
+                        </span>
+                      </span>
+                    </div>
                   </div>
-                ) : null}
-              </article>
-            </DraftingSurface>
-          );
-        })}
+                </DraftingSurface>
+              </div>
+            );
+          })}
+        </div>
       </div>
+
+      {modalPortal}
     </section>
   );
 }
