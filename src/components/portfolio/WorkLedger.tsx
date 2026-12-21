@@ -80,10 +80,42 @@ export function WorkLedger({ projects }: WorkLedgerProps) {
           </p>
         </div>
 
+        {/* Mobile-only Horizontal Project Selector Pills (aligned cleanly with 16px inset) */}
+        <div
+          className="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-4 pr-6 snap-x"
+          style={{
+            maskImage:
+              "linear-gradient(to right, #000 0%, #000 88%, transparent 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to right, #000 0%, #000 88%, transparent 100%)",
+          }}
+        >
+          {projects.map((project) => {
+            const isSelected = project.id === activeProject.id;
+            return (
+              <button
+                key={`mob-${project.id}`}
+                type="button"
+                onClick={() => handleSelectProject(project)}
+                className={`shrink-0 snap-start px-3.5 py-2 border font-mono text-[11px] flex items-center gap-2 transition-colors cursor-pointer ${
+                  isSelected
+                    ? "bg-[#C2450E] text-[#FFFFFF] border-[#191714] ink-shadow-sm"
+                    : "bg-[#FFFFFF] text-[#191714] border-[#191714]/40"
+                }`}
+              >
+                <span className="tabular-nums opacity-80">{project.index}</span>
+                <span className="font-sans font-semibold text-[12px] whitespace-nowrap">
+                  {project.title.split("—")[0].trim()}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* 12-Col Ledger + Interactive Drafting Inspector Stage */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left 6 cols: Numbered Typographic List with Cursor Shading */}
-          <div className="lg:col-span-6 border-t border-[#191714]">
+          {/* Left 6 cols: Desktop Numbered Typographic List (hidden on mobile since pill bar handles it) */}
+          <div className="hidden lg:block lg:col-span-6 border-t border-[#191714]">
             {projects.map((project) => {
               const isSelected = project.id === activeProject.id;
               return (
@@ -207,18 +239,30 @@ export function WorkLedger({ projects }: WorkLedgerProps) {
                   <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#57534E]">
                     {activeProject.stackLabel}
                   </span>
-                  <ShadedButton
-                    href={activeProject.ctaUrl}
-                    external={!isInternalLink}
-                    variant="secondary"
-                    cursorTag="OPEN ↗"
-                    transitionMode={
-                      activeProject.ctaUrl === "/admin" ? "to-dark" : undefined
-                    }
-                    className="px-4 py-1.5 text-[12px]"
-                  >
-                    <span>{activeProject.ctaLabel} ↗</span>
-                  </ShadedButton>
+                  {activeProject.ctaUrl === "/admin" ? (
+                    <div className="hidden md:block">
+                      <ShadedButton
+                        href={activeProject.ctaUrl}
+                        external={false}
+                        variant="secondary"
+                        cursorTag="OPEN ↗"
+                        transitionMode="to-dark"
+                        className="px-4 py-1.5 text-[12px]"
+                      >
+                        <span>{activeProject.ctaLabel} ↗</span>
+                      </ShadedButton>
+                    </div>
+                  ) : (
+                    <ShadedButton
+                      href={activeProject.ctaUrl}
+                      external={!isInternalLink}
+                      variant="secondary"
+                      cursorTag="OPEN ↗"
+                      className="px-4 py-1.5 text-[12px]"
+                    >
+                      <span>{activeProject.ctaLabel} ↗</span>
+                    </ShadedButton>
+                  )}
                 </div>
               </div>
             </DraftingSurface>

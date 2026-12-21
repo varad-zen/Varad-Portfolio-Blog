@@ -161,11 +161,11 @@ export function StudioTape({
             aria-label={activePost.post.title}
             data-theme={theme}
             onClick={() => setActivePost(null)}
-            className="public-site fixed inset-0 z-[100] bg-[#191714]/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-backdrop-in"
+            className="public-site fixed inset-0 z-[100] bg-[#191714]/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-6 animate-backdrop-in"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[860px] max-h-[88vh] bg-[#FAF7F0] border-2 border-[#191714] flex flex-col overflow-hidden animate-modal-in"
+              className="w-full sm:max-w-[860px] h-[92dvh] sm:h-auto sm:max-h-[88vh] bg-[#FAF7F0] border-t-2 sm:border-2 border-[#191714] flex flex-col overflow-hidden animate-modal-in"
               style={{ boxShadow: "8px 8px 0px #191714" }}
             >
               {/* Window Titlebar */}
@@ -196,7 +196,7 @@ export function StudioTape({
               </div>
 
               {/* Scrollable Archival Paper Content */}
-              <div className="flex-1 min-h-0 overflow-y-auto paper-scroll p-6 sm:p-8">
+              <div className="flex-1 min-h-0 overflow-y-auto paper-scroll p-4 sm:p-8">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-[#DFDBD0]">
                   <span className="font-mono text-[11.5px] text-[#57534E] tabular-nums">
                     {formatPostDate(activePost.post.published_at)}
@@ -286,12 +286,12 @@ export function StudioTape({
                   </div>
                 ) : null}
 
-                {/* Full Markdown Notes */}
+                {/* Full Markdown Notes (strip duplicate leading H1 since modal header shows title) */}
                 <div className="bg-[#FFFFFF] border border-[#DFDBD0] p-5 sm:p-6">
                   <MarkdownPaper
-                    content={
+                    content={(
                       activePost.post.content_md || activePost.post.summary
-                    }
+                    ).replace(/^#\s+.+\n+/, "")}
                   />
                 </div>
 

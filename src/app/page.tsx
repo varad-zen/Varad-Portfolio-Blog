@@ -136,10 +136,10 @@ export default async function HomePage() {
 
       {/* Sticky Header */}
       <header className="sticky top-0 z-40 bg-[#FAF7F0]/95 backdrop-blur-xs border-b border-[#DFDBD0]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-8 h-14 md:h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 group">
             <span className="w-3 h-3 rounded-full bg-[#C2450E] inline-block transition-transform duration-300 group-hover:scale-125" />
-            <span className="font-serif text-[26px] leading-none text-[#191714] group-hover:text-[#C2450E] transition-colors">
+            <span className="font-serif text-[24px] md:text-[26px] leading-none text-[#191714] group-hover:text-[#C2450E] transition-colors">
               {name}
             </span>
           </Link>
@@ -173,29 +173,207 @@ export default async function HomePage() {
 
           <div className="flex items-center gap-2.5">
             <ThemeToggle />
-            <Magnetic strength={0.2}>
-              <ShadedButton
-                href="/admin"
-                variant="dark"
-                cursorTag="TERM"
-                transitionMode="to-dark"
-                className="px-4 py-2 text-[13px]"
-              >
-                <span className="font-mono text-[11px] opacity-80">&gt;_</span>
-                <span>Admin terminal</span>
-              </ShadedButton>
-            </Magnetic>
+            {/* Admin Terminal hidden on mobile */}
+            <div className="hidden md:block">
+              <Magnetic strength={0.2}>
+                <ShadedButton
+                  href="/admin"
+                  variant="dark"
+                  cursorTag="TERM"
+                  transitionMode="to-dark"
+                  className="px-4 py-2 text-[13px]"
+                >
+                  <span className="font-mono text-[11px] opacity-80">&gt;_</span>
+                  <span>Admin terminal</span>
+                </ShadedButton>
+              </Magnetic>
+            </div>
           </div>
         </div>
+
+        {/* Mobile-only compact horizontal section jump strip */}
+        <nav
+          aria-label="Mobile section navigation"
+          className="md:hidden border-t border-[#DFDBD0] px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#57534E]"
+        >
+          <a href="#progress" className="shrink-0 py-0.5 hover:text-[#C2450E]">
+            01 Progress
+          </a>
+          <span className="text-[#DFDBD0]">·</span>
+          <a href="#projects" className="shrink-0 py-0.5 hover:text-[#C2450E]">
+            02 Projects
+          </a>
+          <span className="text-[#DFDBD0]">·</span>
+          <a href="#vlogs" className="shrink-0 py-0.5 hover:text-[#C2450E]">
+            03 Vlogs
+          </a>
+          <span className="text-[#DFDBD0]">·</span>
+          <a href="#contact" className="shrink-0 py-0.5 hover:text-[#C2450E]">
+            04 Contact
+          </a>
+        </nav>
       </header>
 
       <main>
-        {/* Hero Section (Asymmetric 12-col split) */}
-        <section className="py-10 sm:py-16 lg:py-20">
+        {/* ================================================================
+            MOBILE HERO (< md): Bespoke Editorial Magazine-Cover Layout
+           ================================================================ */}
+        <section className="md:hidden pt-5 pb-8">
+          <div className="px-4">
+            {/* Compact Masthead Row */}
+            <div className="flex items-center justify-between gap-2 pb-3 mb-5 border-b border-[#DFDBD0]">
+              <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#C2450E] tabular-nums">
+                DAY {journey.dayPadded} · WEEK {journey.weekPadded}
+              </span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#57534E] flex items-center gap-1.5">
+                <span className="relative inline-flex items-center justify-center w-2 h-2">
+                  <span className="absolute inset-0 rounded-full bg-[#C2450E] animate-signal-ping" />
+                  <span className="relative w-1.5 h-1.5 rounded-full bg-[#C2450E]" />
+                </span>
+                <span>{roleStamp.split("&")[0].trim()} &amp; FILM</span>
+              </span>
+            </div>
+
+            {/* Dramatic Editorial Display Headline */}
+            <h1 className="font-serif text-[50px] leading-[0.98] tracking-[-1.2px] text-[#191714] mb-4">
+              {heroTitleTop}
+              <br />
+              <em className="italic text-[#C2450E]">{heroTitleEmphasis}</em>{" "}
+              {heroTitleEnd}
+            </h1>
+
+            {/* Crisp Editorial Lead */}
+            <p className="font-sans text-[14.5px] leading-[22px] text-[#57534E] mb-5">
+              {heroLead}
+            </p>
+
+            {/* Single-Row Side-by-Side Action Buttons */}
+            <div className="grid grid-cols-2 gap-2.5 mb-5">
+              <ShadedButton
+                href="#vlogs"
+                variant="primary"
+                className="w-full py-2.5 px-3 text-[13px]"
+              >
+                <span>Day {journey.day} vlog</span>
+                <span className="text-[10px]">▶</span>
+              </ShadedButton>
+              <ShadedButton
+                href="#projects"
+                variant="secondary"
+                className="w-full py-2.5 px-3 text-[13px]"
+              >
+                <span>Builds &amp; films</span>
+              </ShadedButton>
+            </div>
+
+            {/* Sleek Single-Line Horizontal Skill Strip with smooth right fade */}
+            <div
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-6 pr-8"
+              style={{
+                maskImage:
+                  "linear-gradient(to right, #000 0%, #000 84%, transparent 100%)",
+                WebkitMaskImage:
+                  "linear-gradient(to right, #000 0%, #000 84%, transparent 100%)",
+              }}
+            >
+              {heroPills.map((pill) => (
+                <span
+                  key={`mob-pill-${pill}`}
+                  className="shrink-0 font-mono text-[10.5px] text-[#57534E] bg-[#FFFFFF] border border-[#DFDBD0] px-2.5 py-1 rounded-full whitespace-nowrap"
+                >
+                  {pill}
+                </span>
+              ))}
+            </div>
+
+            {/* Compact Signature Horizontal Timeline Plate (fits cleanly above the fold) */}
+            <div className="relative bg-[#FFFFFF] border-2 border-[#191714] overflow-hidden ink-shadow-sm">
+              {/* Top-right geometric tangerine circle */}
+              <div
+                aria-hidden="true"
+                className="absolute -top-11 -right-11 w-32 h-32 rounded-full bg-[#C2450E]"
+              />
+              {/* Bottom-left subtle hatched corner */}
+              <div
+                aria-hidden="true"
+                className="absolute bottom-0 left-0 w-24 h-12 bg-[#EFECE2] archival-hatch border-t border-r border-[#DFDBD0]"
+              />
+              {/* Horizontal SVG Branching Timeline */}
+              <svg
+                viewBox="0 0 360 140"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="absolute inset-0 w-full h-full pointer-events-none opacity-85"
+                aria-hidden="true"
+              >
+                <line
+                  x1="16"
+                  y1="116"
+                  x2="344"
+                  y2="116"
+                  stroke="#191714"
+                  strokeWidth="1.25"
+                  strokeDasharray="4 4"
+                />
+                <path
+                  d="M 28 116 C 115 116, 175 88, 245 58 C 282 42, 314 34, 346 30"
+                  stroke="#C2450E"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  className="animate-draw-branch"
+                />
+                <path
+                  d="M 102 116 C 175 116, 220 76, 282 44 C 306 32, 328 26, 350 22"
+                  stroke="#B87A14"
+                  strokeWidth="1.25"
+                  strokeLinecap="round"
+                  className="animate-draw-branch-delayed"
+                />
+                <circle cx="28" cy="116" r="4" fill="#191714" />
+                <circle cx="102" cy="116" r="3.5" fill="#FAF7F0" stroke="#191714" strokeWidth="1.25" />
+                <circle cx="245" cy="58" r="4" fill="#C2450E" />
+              </svg>
+
+              <div className="relative z-10 p-4 flex flex-col justify-between min-h-[162px]">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#57534E]">
+                    ACTIVE TRACK
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold bg-[#FAF7F0] text-[#191714] border border-[#191714] px-2 py-0.5 tabular-nums">
+                    DAY {journey.dayPadded}
+                  </span>
+                </div>
+
+                <div className="my-2.5 bg-[#FFFFFF] border border-[#191714] px-3 py-2.5 max-w-[82%]">
+                  <p className="font-serif text-[20px] leading-[1.15] text-[#191714] truncate">
+                    {heroDiagramTitle}
+                  </p>
+                  <p className="font-mono text-[10px] text-[#C2450E] mt-0.5 tracking-[0.04em]">
+                    {heroDiagramMeta}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.08em] text-[#57534E] pt-1">
+                  <span className="bg-[#FAF7F0] px-1.5 py-0.5 border border-[#DFDBD0]">
+                    {deptStamp}
+                  </span>
+                  <span className="text-[#191714] font-medium bg-[#FAF7F0] px-1.5 py-0.5">
+                    LIVE ●
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ================================================================
+            DESKTOP HERO (md+): Asymmetric 12-Col Editorial Split
+           ================================================================ */}
+        <section className="hidden md:block py-14 lg:py-20">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-8 items-center">
+            <div className="grid grid-cols-12 gap-8 items-center">
               {/* Left 7 cols */}
-              <div className="md:col-span-7">
+              <div className="col-span-7">
                 <Reveal delayMs={0}>
                   <div className="flex flex-wrap items-center gap-3 mb-6">
                     <span className="font-mono text-[11px] font-medium uppercase bg-[#C2450E] text-[#FFFFFF] px-3 py-1 rounded-full tabular-nums">
@@ -208,7 +386,7 @@ export default async function HomePage() {
                 </Reveal>
 
                 <Reveal delayMs={80}>
-                  <h1 className="font-serif text-[42px] sm:text-[52px] lg:text-[72px] leading-[1.0] tracking-[-1px] text-[#191714] mb-6">
+                  <h1 className="font-serif text-[52px] lg:text-[72px] leading-[1.0] tracking-[-1px] text-[#191714] mb-6">
                     {heroTitleTop}
                     <br />
                     <em className="italic text-[#C2450E]">{heroTitleEmphasis}</em>{" "}
@@ -217,14 +395,14 @@ export default async function HomePage() {
                 </Reveal>
 
                 <Reveal delayMs={150}>
-                  <p className="font-sans text-[16px] sm:text-[18px] leading-[26px] sm:leading-[28px] text-[#57534E] max-w-[560px] mb-6">
+                  <p className="font-sans text-[17px] lg:text-[18px] leading-[27px] lg:leading-[28px] text-[#57534E] max-w-[560px] mb-6">
                     {heroLead}
                   </p>
                 </Reveal>
 
                 {/* Interactive Tactile Skill Pills (3 + 3 grid) */}
                 <Reveal delayMs={210}>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-w-[490px] mb-8">
+                  <div className="grid grid-cols-3 gap-2.5 max-w-[490px] mb-8">
                     {heroPills.map((pill) => (
                       <span
                         key={pill}
@@ -265,7 +443,7 @@ export default async function HomePage() {
               </div>
 
               {/* Right 5 cols: Interactive Cursor-Reactive Branching Timeline Diagram */}
-              <div className="md:col-span-5">
+              <div className="col-span-5">
                 <Reveal delayMs={140}>
                   <HeroDiagram
                     dayPadded={journey.dayPadded}

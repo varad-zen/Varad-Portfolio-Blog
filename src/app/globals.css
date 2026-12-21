@@ -79,6 +79,18 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.public-site {
+  overflow-x: clip;
+}
+
 /* Editorial Motion Keyframes */
 @keyframes draw-branch {
   from {
@@ -296,6 +308,7 @@ html {
 }
 
 .public-site[data-theme="dark"] .bg-\[\#FFFFFF\],
+.public-site[data-theme="dark"] .bg-\[\#FFFFFF\]\/95,
 .public-site[data-theme="dark"] .bg-\[\#FFFFFF\]\/85,
 .public-site[data-theme="dark"] .bg-\[\#FFFFFF\]\/80,
 .public-site[data-theme="dark"] .bg-\[\#FFFFFF\]\/60 {

@@ -110,11 +110,13 @@ export function StatsCounterBand({
       className="bg-[#EFECE2]/55 border-t border-[#DFDBD0]"
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
-        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-[#DFDBD0]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#DFDBD0]">
           {items.map((item, idx) => (
             <div
               key={item.label}
-              className="py-3.5 px-3 sm:px-5 flex items-baseline justify-center sm:justify-start gap-2.5"
+              className={`py-3 sm:py-3.5 px-3 sm:px-5 flex items-baseline justify-start gap-2 ${
+                idx % 2 === 1 ? "border-l border-[#DFDBD0] sm:border-l-0" : ""
+              }`}
             >
               <span
                 className={`font-serif text-[26px] sm:text-[30px] leading-none tabular-nums transition-colors duration-300 ${

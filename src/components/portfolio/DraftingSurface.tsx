@@ -69,11 +69,11 @@ export function DraftingSurface({
         }}
       />
 
-      {/* Subtle Drafting Crosshairs */}
+      {/* Subtle Drafting Crosshairs (desktop pointer only) */}
       {crosshairs ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-200"
+          className="hidden md:block pointer-events-none absolute inset-0 z-10 transition-opacity duration-200"
           style={{ opacity: hovering ? 1 : 0 }}
         >
           <div
@@ -91,11 +91,11 @@ export function DraftingSurface({
         </div>
       ) : null}
 
-      {/* Optional Live Local Coordinate Stamp */}
+      {/* Optional Live Local Coordinate Stamp (desktop pointer only) */}
       {showCoords ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-2 right-2.5 z-20 font-mono text-[9.5px] text-[#57534E]/80 tabular-nums transition-opacity duration-200"
+          className="hidden md:block pointer-events-none absolute bottom-2 right-2.5 z-20 font-mono text-[9.5px] text-[#57534E]/80 tabular-nums transition-opacity duration-200"
           style={{ opacity: hovering ? 1 : 0 }}
         >
           {String(Math.round(pos.px)).padStart(3, "0")},{" "}

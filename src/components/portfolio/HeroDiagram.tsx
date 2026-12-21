@@ -45,7 +45,7 @@ export function HeroDiagram({
       onMouseLeave={handleMouseLeave}
       data-cursor="TRACE"
       data-card-surface="true"
-      className="relative aspect-square w-full max-w-[440px] mx-auto md:ml-auto bg-[#FFFFFF] border-2 border-[#191714] overflow-hidden select-none group"
+      className="relative aspect-[4/3] sm:aspect-square w-full max-w-[440px] mx-auto md:ml-auto bg-[#FFFFFF] border-2 border-[#191714] overflow-hidden select-none group"
     >
       {/* Interactive Drafting Crosshairs */}
       <div
@@ -141,7 +141,7 @@ export function HeroDiagram({
 
       {/* Central Timeline Card (foreground parallax layer) */}
       <div
-        className="relative z-10 mx-4 mt-14 sm:mt-20 bg-[#FFFFFF] border border-[#191714] px-4 py-4 transition-transform duration-300 ease-out will-change-transform"
+        className="relative z-10 mx-4 mt-7 sm:mt-14 md:mt-20 bg-[#FFFFFF] border border-[#191714] px-4 py-3.5 sm:py-4 transition-transform duration-300 ease-out will-change-transform"
         style={{
           transform: `translate3d(${pointer.nx * 7}px, ${pointer.ny * 7}px, 0)`,
         }}

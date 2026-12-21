@@ -122,7 +122,10 @@ export function ProgressBand({
         </div>
 
         {/* Interactive Horizontal Chronology Timeline */}
-        <div className="relative pt-8 mb-10">
+        <div className="relative md:pt-8 mb-6 sm:mb-10">
+          <p className="md:hidden font-mono text-[10px] uppercase tracking-[0.08em] text-[#57534E] mb-1">
+            SWIPE PHASES ↔
+          </p>
           {/* Desktop Background Hatched Track + Dual-Layer Progress Line */}
           <div
             aria-hidden="true"
@@ -140,8 +143,8 @@ export function ProgressBand({
             />
           </div>
 
-          {/* 5 Interactive Timeline Nodes */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4 relative z-10">
+          {/* 5 Interactive Timeline Nodes (swipeable snap-rail on mobile, 5-col grid on md+) */}
+          <div className="flex md:grid md:grid-cols-5 gap-3 sm:gap-4 relative z-10 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar -mx-4 px-4 pt-9 pb-2 md:mx-0 md:px-0 md:pt-0 md:pb-0">
             {phases.map((phase, idx) => {
               const isSelected = idx === selectedIdx;
               const isCurrent = phase.status === "active";
@@ -152,7 +155,7 @@ export function ProgressBand({
                   type="button"
                   data-cursor={isCurrent ? "CURRENT" : "ZOOM"}
                   onClick={() => setSelectedIdx(idx)}
-                  className="group relative flex flex-col items-center text-center cursor-pointer focus:outline-none"
+                  className="group relative flex flex-col items-center text-center cursor-pointer focus:outline-none min-w-[132px] md:min-w-0 shrink-0 md:shrink snap-center"
                 >
                   {/* Floating "CURRENT PHASE" pointer badge above the active phase */}
                   {isCurrent ? (
@@ -235,7 +238,7 @@ export function ProgressBand({
           tilt
           showCoords
           cursorTag={selectedPhase.code}
-          className={`border-2 p-6 sm:p-8 ink-shadow-md transition-colors duration-300 ${
+          className={`border-2 p-5 sm:p-8 ink-shadow-md transition-colors duration-300 ${
             isSelectedCurrent
               ? "bg-[#FAF7F0] border-[#C2450E]"
               : "bg-[#FAF7F0] border-[#191714]"
