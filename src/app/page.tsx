@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PORTFOLIO_CONFIG } from "@/data/portfolio";
+import { getJourneyStats } from "@/lib/journey";
 import { Post } from "@/types/database";
 import { ChronologyRail } from "@/components/portfolio/ChronologyRail";
 import { CursorInstrument } from "@/components/portfolio/CursorInstrument";
@@ -26,15 +27,7 @@ export default async function HomePage() {
     .order("published_at", { ascending: false });
 
   const posts: Post[] = (data ?? []) as Post[];
-  const latestWeek = Math.max(
-    PORTFOLIO_CONFIG.brand.currentWeek,
-    posts.reduce((max, p) => Math.max(max, p.week_number), 1)
-  );
-  const progressPercent = Math.min(
-    100,
-    Math.round((latestWeek / PORTFOLIO_CONFIG.progress.targetWeeks) * 100)
-  );
-
+  const journey = getJourneyStats();
   const { brand, progress, projects, skills, links } = PORTFOLIO_CONFIG;
 
   return (
@@ -103,7 +96,7 @@ export default async function HomePage() {
                 <Reveal delayMs={0}>
                   <div className="flex flex-wrap items-center gap-3 mb-6">
                     <span className="font-mono text-[11px] font-medium uppercase bg-[#C2450E] text-[#FFFFFF] px-3 py-1 rounded-full tabular-nums">
-                      WEEK {String(latestWeek).padStart(2, "0")} // STUDIO LOG
+                      DAY {journey.dayPadded} · WEEK {journey.weekPadded} // STUDIO LOG
                     </span>
                     <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#57534E]">
                       {brand.roleStamp}
@@ -150,7 +143,7 @@ export default async function HomePage() {
                         cursorTag="WATCH"
                         className="px-6 py-3 text-[14px]"
                       >
-                        <span>Watch week {latestWeek} vlog</span>
+                        <span>Watch day {journey.day} vlog</span>
                         <span className="text-[11px]">▶</span>
                       </ShadedButton>
                     </Magnetic>
@@ -161,7 +154,7 @@ export default async function HomePage() {
                         cursorTag="EXPLORE"
                         className="px-6 py-3 text-[14px]"
                       >
-                        <span>Explore builds &amp; reels</span>
+                        <span>Explore builds &amp; films</span>
                       </ShadedButton>
                     </Magnetic>
                   </div>
@@ -171,7 +164,10 @@ export default async function HomePage() {
               {/* Right 5 cols: Interactive Cursor-Reactive Branching Timeline Diagram */}
               <div className="lg:col-span-5">
                 <Reveal delayMs={140}>
-                  <HeroDiagram latestWeek={latestWeek} />
+                  <HeroDiagram
+                    dayPadded={journey.dayPadded}
+                    weekPadded={journey.weekPadded}
+                  />
                 </Reveal>
               </div>
             </div>
@@ -179,15 +175,19 @@ export default async function HomePage() {
         </section>
 
         {/* Continuous Scroll-Scrubbed Instrumentation Ticker */}
-        <ScrollTicker latestWeek={latestWeek} />
+        <ScrollTicker
+          dayPadded={journey.dayPadded}
+          weekPadded={journey.weekPadded}
+        />
 
-        {/* 01 // Progress Over Time (Scroll-Animated Bar + Count-up + Drafting Branches) */}
+        {/* 01 // Progress Over Time (5-Phase Engineering Roadmap) */}
         <ProgressBand
           heading={progress.heading}
-          latestWeek={latestWeek}
-          targetWeeks={progress.targetWeeks}
-          progressPercent={progressPercent}
-          branches={progress.branches}
+          dayPadded={journey.dayPadded}
+          weekPadded={journey.weekPadded}
+          currentPhase={progress.currentPhase}
+          totalPhases={progress.totalPhases}
+          phases={progress.phases}
         />
 
         {/* 02 // Projects & Reels (Cursor-Shaded Ledger + Drafting Inspector Stage) */}
@@ -225,7 +225,7 @@ export default async function HomePage() {
                 </p>
               </div>
 
-              {/* Col 2: 2-Column CODE & VIDEO Skills Matrix */}
+              {/* Col 2: 2-Column CODE & FILMMAKING Skills Matrix */}
               <div className="md:col-span-4">
                 <h3 className="font-sans text-[14px] font-semibold text-[#191714] mb-4">
                   Skills &amp; Stack
@@ -248,7 +248,7 @@ export default async function HomePage() {
                   </div>
                   <div>
                     <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#C2450E] mb-2.5">
-                      VIDEO
+                      FILMMAKING
                     </p>
                     <ul className="space-y-1.5 font-sans text-[14px] text-[#57534E]">
                       {skills.video.map((skill) => (

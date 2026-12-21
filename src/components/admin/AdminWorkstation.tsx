@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { PORTFOLIO_CONFIG } from "@/data/portfolio";
+import { getJourneyStats } from "@/lib/journey";
 import { MediaAsset, Post, PostChapter, PostType } from "@/types/database";
 import { parseTimeToSeconds } from "@/lib/video";
 import { MarkdownPaper } from "@/components/MarkdownPaper";
@@ -109,9 +110,9 @@ export function AdminWorkstation({
   );
 
   const [title, setTitle] = useState(activePost?.title ?? "");
-  const [filename, setFilename] = useState(activePost?.filename ?? "wk05_new_log.md");
+  const [filename, setFilename] = useState(activePost?.filename ?? "wk01_day01_log.md");
   const [type, setType] = useState<PostType>(activePost?.type ?? "vlog");
-  const [weekNumber, setWeekNumber] = useState<number>(activePost?.week_number ?? 5);
+  const [weekNumber, setWeekNumber] = useState<number>(activePost?.week_number ?? getJourneyStats().week);
   const [duration, setDuration] = useState(activePost?.duration ?? "");
   const [videoUrl, setVideoUrl] = useState(activePost?.video_url ?? "");
   const [tagsText, setTagsText] = useState((activePost?.tags ?? []).join(", "));
@@ -188,12 +189,11 @@ export function AdminWorkstation({
   );
 
   const handleCreateNew = async () => {
-    const nextWeek =
-      posts.reduce((max, p) => Math.max(max, p.week_number), PORTFOLIO_CONFIG.brand.currentWeek) +
-      1;
+    const journey = getJourneyStats();
+    const nextWeek = journey.week;
     const stamp = Date.now().toString().slice(-4);
-    const newFilename = `wk${String(nextWeek).padStart(2, "0")}_log_${stamp}.md`;
-    const newTitle = `Week ${nextWeek} Build Log`;
+    const newFilename = `day${journey.dayPadded}_wk${journey.weekPadded}_${stamp}.md`;
+    const newTitle = `Day ${journey.day} Studio Log`;
     const newContent = `# ${newTitle}\n\nDocumenting what I built, broke, and filmed this week.\n\n## Key Takeaway\nType \`/\` for Markdown snippets or start typing for word autocomplete.\n`;
 
     setSavingState("draft");

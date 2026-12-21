@@ -4,13 +4,17 @@ import { MouseEvent, useRef, useState } from "react";
 import { PORTFOLIO_CONFIG } from "@/data/portfolio";
 
 interface HeroDiagramProps {
-  latestWeek: number;
+  dayPadded: string;
+  weekPadded: string;
   latestTitle?: string;
 }
 
-export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
+export function HeroDiagram({
+  dayPadded,
+  weekPadded,
+  latestTitle,
+}: HeroDiagramProps) {
   const { brand } = PORTFOLIO_CONFIG;
-  const weekLabel = `WK ${String(latestWeek).padStart(2, "0")}`;
 
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [hovering, setHovering] = useState(false);
@@ -22,8 +26,8 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
     const rect = el.getBoundingClientRect();
     const px = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
     const py = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
-    const nx = (px / rect.width) * 2 - 1; // -1 to 1
-    const ny = (py / rect.height) * 2 - 1; // -1 to 1
+    const nx = (px / rect.width) * 2 - 1;
+    const ny = (py / rect.height) * 2 - 1;
     setPointer({ nx, ny, px, py });
     setHovering(true);
   };
@@ -90,7 +94,6 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
         }}
         aria-hidden="true"
       >
-        {/* Dashed Espresso Ink trunk */}
         <line
           x1="28"
           y1="292"
@@ -100,8 +103,6 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
           strokeWidth="1.5"
           strokeDasharray="4 4"
         />
-
-        {/* Primary Burnt Tangerine Bezier branch */}
         <path
           d="M 48 292 C 120 292, 160 220, 215 170 C 260 128, 305 110, 358 106"
           stroke="#C2450E"
@@ -109,8 +110,6 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
           strokeLinecap="round"
           className="animate-draw-branch"
         />
-
-        {/* Secondary Archival Ochre Bezier branch */}
         <path
           d="M 118 292 C 175 292, 200 182, 255 128 C 288 96, 322 86, 366 86"
           stroke="#B87A14"
@@ -118,12 +117,8 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
           strokeLinecap="round"
           className="animate-draw-branch-delayed"
         />
-
-        {/* Subtle vertical registration ticks */}
         <line x1="118" y1="284" x2="118" y2="300" stroke="#191714" strokeWidth="1" />
         <line x1="255" y1="286" x2="255" y2="298" stroke="#191714" strokeWidth="1" />
-
-        {/* Branch Nodes */}
         <circle cx="48" cy="292" r="5" fill="#191714" />
         <circle cx="118" cy="292" r="4" fill="#FAF7F0" stroke="#191714" strokeWidth="1.5" />
         <circle cx="215" cy="170" r="4.5" fill="#C2450E" />
@@ -135,10 +130,10 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
         <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[#57534E] tabular-nums">
           {hovering
             ? `POS // ${String(Math.round(pointer.px)).padStart(3, "0")},${String(Math.round(pointer.py)).padStart(3, "0")}`
-            : brand.fileStamp}
+            : `LOG // DAY ${dayPadded}`}
         </span>
         <span className="font-mono text-[11px] font-medium tracking-[0.06em] bg-[#FAF7F0] text-[#191714] px-2 py-0.5 border border-[#191714] tabular-nums">
-          {brand.fpsStamp}
+          DAY {dayPadded} · WK {weekPadded}
         </span>
       </div>
 
@@ -151,10 +146,10 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
       >
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="font-mono text-[10px] tracking-[0.08em] text-[#57534E] uppercase">
-            TIMELINE // STABLE
+            TIMELINE // ACTIVE
           </span>
           <span className="font-mono text-[10px] font-medium bg-[#C2450E] text-[#FFFFFF] px-2 py-0.5 tabular-nums">
-            {weekLabel}
+            DAY {dayPadded}
           </span>
         </div>
         <p className="font-serif text-[23px] sm:text-[26px] leading-[1.15] text-[#191714] truncate">
@@ -171,7 +166,7 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
           {brand.deptStamp}
         </span>
         <span className="font-mono text-[10px] font-medium tracking-[0.08em] text-[#57534E] flex items-center gap-1.5">
-          VERIFIED
+          LIVE LOG
           <span className="relative inline-flex items-center justify-center w-2.5 h-2.5">
             <span className="absolute inset-0 rounded-full bg-[#C2450E] animate-signal-ping" />
             <span className="relative inline-block w-2 h-2 rounded-full bg-[#C2450E]" />

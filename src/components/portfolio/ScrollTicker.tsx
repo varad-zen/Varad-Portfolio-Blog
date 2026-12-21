@@ -3,20 +3,20 @@
 import { useEffect, useState } from "react";
 
 interface ScrollTickerProps {
-  latestWeek: number;
+  dayPadded: string;
+  weekPadded: string;
 }
 
 const ITEMS = [
-  "TIMELINE // STABLE",
-  "24.00 FPS",
+  "PHASE 01 // WEB FOUNDATIONS",
+  "HTML · CSS · JAVASCRIPT",
   "NEXT.JS · REACT · TYPESCRIPT",
-  "PYTHON · FASTAPI · SUPABASE",
-  "KJSCE // INDIE BUILDER",
-  "SHORT-FORM DEVLOGS",
-  "VARAD_OS // LIVE",
+  "PYTHON · AI & ML",
+  "KJSCE // ENGINEERING",
+  "FILMMAKING & DAILY LOGS",
 ];
 
-export function ScrollTicker({ latestWeek }: ScrollTickerProps) {
+export function ScrollTicker({ dayPadded, weekPadded }: ScrollTickerProps) {
   const [shiftX, setShiftX] = useState(0);
 
   useEffect(() => {
@@ -24,7 +24,6 @@ export function ScrollTicker({ latestWeek }: ScrollTickerProps) {
     if (reduced) return;
 
     const onScroll = () => {
-      // Smooth continuous horizontal scrub tied directly to scrollY
       setShiftX(-(window.scrollY * 0.28) % 600);
     };
 
@@ -33,12 +32,8 @@ export function ScrollTicker({ latestWeek }: ScrollTickerProps) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const entries = [
-    `WEEK ${String(latestWeek).padStart(2, "0")} // STUDIO LOG`,
-    ...ITEMS,
-    `WEEK ${String(latestWeek).padStart(2, "0")} // STUDIO LOG`,
-    ...ITEMS,
-  ];
+  const dayStamp = `DAY ${dayPadded} · WEEK ${weekPadded} // STUDIO LOG`;
+  const entries = [dayStamp, ...ITEMS, dayStamp, ...ITEMS];
 
   return (
     <div

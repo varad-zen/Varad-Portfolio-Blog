@@ -54,7 +54,7 @@ export function StudioTape({ posts }: StudioTapeProps) {
             The studio tape
           </h2>
           <div className="border border-[#DFDBD0] bg-[#FAF7F0] p-6 font-mono text-[13px] text-[#57534E]">
-            No published logs on tape yet. Open VARAD_OS // ADMIN to publish your first entry.
+            No published logs on tape yet. Open STUDIO // ADMIN to publish your first entry.
           </div>
         </div>
       </section>

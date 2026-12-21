@@ -31,7 +31,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Varad — Portfolio & Studio Log",
   description:
-    "First-year engineering student at KJSCE building indie software, learning full-stack web dev, and documenting the craft through code and short-form video.",
+    "First-year engineering student at KJSCE learning full-stack web development, Python AI/ML, and filmmaking while documenting every day in public.",
 };
 
 export default function RootLayout({
