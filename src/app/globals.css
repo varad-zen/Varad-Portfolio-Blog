@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-plus-jakarta-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Public Editorial Paper Textures */
+.paper-dot-grid {
+  background-color: #FAF7F0;
+  background-image: radial-gradient(#D5CFC2 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.archival-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(25, 23, 20, 0.06) 0 4px,
+    transparent 4px 10px
+  );
+}
+
+/* Admin Stark Workstation Drafting Grid */
+.stark-drafting-grid {
+  background-color: #121110;
+  background-image:
+    linear-gradient(to right, rgba(242, 239, 233, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242, 239, 233, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Custom Flat Workstation Scrollbars */
+.stark-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.stark-scroll::-webkit-scrollbar-track {
+  background: #121110;
+}
+
+.stark-scroll::-webkit-scrollbar-thumb {
+  background: #3D3933;
+}
+
+.stark-scroll::-webkit-scrollbar-thumb:hover {
+  background: #E5A93C;
+}
+
+.paper-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.paper-scroll::-webkit-scrollbar-track {
+  background: #FAF7F0;
+}
+
+.paper-scroll::-webkit-scrollbar-thumb {
+  background: #DFDBD0;
+}
+
+.paper-scroll::-webkit-scrollbar-thumb:hover {
+  background: #C2450E;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
