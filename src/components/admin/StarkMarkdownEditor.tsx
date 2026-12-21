@@ -136,6 +136,24 @@ const SLASH_COMPLETIONS: Completion[] = [
   }),
 ];
 
+function formatNowTime(): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(new Date());
+}
+
+function formatNowDate(): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  }).format(new Date());
+}
+
 function slashCommandSource(context: CompletionContext): CompletionResult | null {
   const match = context.matchBefore(/(?:^|\s)\/[a-z0-9_-]*/i);
   if (!match) return null;
@@ -143,9 +161,57 @@ function slashCommandSource(context: CompletionContext): CompletionResult | null
   const leadingSpace = match.text.startsWith(" ") || match.text.startsWith("\t") || match.text.startsWith("\n") ? 1 : 0;
   const from = match.from + leadingSpace;
 
+  const currentTime = formatNowTime();
+  const currentDate = formatNowDate();
+
+  const dynamicTimeCompletions: Completion[] = [
+    {
+      label: "/time",
+      displayLabel: "/time  Insert current time",
+      detail: currentTime,
+      type: "constant",
+      boost: 100,
+      apply: (view, _completion, start, end) => {
+        const liveTime = formatNowTime();
+        view.dispatch({
+          changes: { from: start, to: end, insert: liveTime },
+          selection: { anchor: start + liveTime.length },
+        });
+      },
+    },
+    {
+      label: "/date",
+      displayLabel: "/date  Insert today's date",
+      detail: currentDate,
+      type: "constant",
+      boost: 97,
+      apply: (view, _completion, start, end) => {
+        const liveDate = formatNowDate();
+        view.dispatch({
+          changes: { from: start, to: end, insert: liveDate },
+          selection: { anchor: start + liveDate.length },
+        });
+      },
+    },
+    {
+      label: "/now",
+      displayLabel: "/now  Insert date & time",
+      detail: `${currentDate} · ${currentTime}`,
+      type: "constant",
+      boost: 96,
+      apply: (view, _completion, start, end) => {
+        const stamp = `${formatNowDate()} · ${formatNowTime()}`;
+        view.dispatch({
+          changes: { from: start, to: end, insert: stamp },
+          selection: { anchor: start + stamp.length },
+        });
+      },
+    },
+  ];
+
   return {
     from,
-    options: SLASH_COMPLETIONS,
+    options: [...dynamicTimeCompletions, ...SLASH_COMPLETIONS],
     validFor: /^\/[a-z0-9_-]*$/i,
   };
 }

@@ -22,7 +22,7 @@ import {
   PostType,
   SiteSettings,
 } from "@/types/database";
-import { parseTimeToSeconds } from "@/lib/video";
+import { formatPostDate, parseTimeToSeconds } from "@/lib/video";
 import { MarkdownPaper } from "@/components/MarkdownPaper";
 import {
   PhasesCmsPanel,
@@ -154,6 +154,9 @@ export function AdminWorkstation({
   const [contentMd, setContentMd] = useState(activePost?.content_md ?? "");
 
   const [showMetaDrawer, setShowMetaDrawer] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [savingState, setSavingState] = useState<"idle" | "draft" | "publish" | "upload">("idle");
   const [statusMessage, setStatusMessage] = useState("READY // BRANCH 01");
   const [cursorStats, setCursorStats] = useState({ line: 1, col: 1 });
@@ -220,16 +223,18 @@ export function AdminWorkstation({
     [pushLog]
   );
 
-  const handleCreateNew = async () => {
+  const handleCreateNew = async (newType: PostType = "vlog") => {
     // Uses real calendar Day/Week from Supabase journey_start_date
     // (e.g. if Day 3 was missed, creating a post on Day 4 logs Day 04 automatically)
     const journey = getJourneyStats(siteSettings.journey_start_date);
     const currentDay = journey.day;
     const currentWeek = journey.week;
     const stamp = Date.now().toString().slice(-4);
-    const newFilename = `day${journey.dayPadded}_wk${journey.weekPadded}_${stamp}.md`;
-    const newTitle = `Day ${currentDay} Studio Log`;
-    const newContent = `# ${newTitle}\n\nDocumenting what I built, broke, and filmed today.\n\n## Key Takeaway\nType \`/\` for Markdown snippets or start typing for word autocomplete.\n`;
+    const newFilename = `day${journey.dayPadded}_${newType}_${stamp}.md`;
+    const newTitle = `Day ${currentDay} ${
+      newType === "vlog" ? "Vlog" : newType === "essay" ? "Essay" : "Build Log"
+    }`;
+    const newContent = `# ${newTitle}\n\nDocumenting what I built, learned, and filmed today.\n\n## Key Takeaway\nType \`/time\` to drop the live timestamp or \`/\` for Markdown commands.\n`;
 
     setSavingState("draft");
     const { data, error } = await supabase
@@ -238,15 +243,15 @@ export function AdminWorkstation({
         slug: slugify(`${newTitle}-${stamp}`),
         filename: newFilename,
         title: newTitle,
-        type: "vlog",
+        type: newType,
         status: "draft",
         day_number: currentDay,
         week_number: currentWeek,
-        summary: "Documenting what I built, broke, and filmed today.",
+        summary: "Documenting what I built, learned, and filmed today.",
         content_md: newContent,
-        duration: "03:00",
+        duration: newType === "essay" ? "3 MIN READ" : "03:00",
         chapters: [],
-        tags: ["DEVLOG"],
+        tags: [newType.toUpperCase()],
         is_featured: false,
       })
       .select()
@@ -263,7 +268,66 @@ export function AdminWorkstation({
     const created = data as Post;
     setPosts((prev) => [created, ...prev]);
     loadPostIntoEditor(created);
-    pushLog(`created draft ~/journal/${created.filename}`, "amber");
+    pushLog(`created ${newType} ~/journal/${created.filename}`, "amber");
+    router.refresh();
+  };
+
+  const handleRenamePost = async (post: Post) => {
+    const trimmed = renameDraft.trim();
+    setRenamingId(null);
+    if (!trimmed) return;
+
+    const cleanName = trimmed.endsWith(".md") ? trimmed : `${trimmed}.md`;
+    if (cleanName === post.filename) return;
+
+    const { data, error } = await supabase
+      .from("posts")
+      .update({ filename: cleanName })
+      .eq("id", post.id)
+      .select()
+      .single();
+
+    if (error || !data) {
+      pushLog(`rename failed: ${error?.message ?? "duplicate name"}`, "orange");
+      setStatusMessage("ERROR // RENAME FAILED");
+      return;
+    }
+
+    const updated = data as Post;
+    setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    if (post.id === activeId) {
+      setFilename(updated.filename);
+    }
+    setStatusMessage(`RENAMED // ${updated.filename.toUpperCase()}`);
+    pushLog(`renamed ${post.filename} -> ${updated.filename}`, "amber");
+    router.refresh();
+  };
+
+  const handleDeletePostById = async (target: Post) => {
+    setConfirmDeleteId(null);
+    const { error } = await supabase.from("posts").delete().eq("id", target.id);
+    if (error) {
+      pushLog(`delete failed: ${error.message}`, "orange");
+      setStatusMessage("ERROR // DELETE FAILED");
+      return;
+    }
+
+    const remaining = posts.filter((p) => p.id !== target.id);
+    setPosts(remaining);
+    pushLog(`deleted ~/journal/${target.filename}`, "orange");
+    setStatusMessage(`DELETED // ${target.filename.toUpperCase()}`);
+
+    if (target.id === activeId) {
+      if (remaining[0]) {
+        loadPostIntoEditor(remaining[0]);
+      } else {
+        setActiveId("");
+        setContentMd("");
+        setTitle("");
+        setFilename("untitled.md");
+      }
+    }
+    router.refresh();
   };
 
   const persistPost = useCallback(
@@ -618,59 +682,167 @@ export function AdminWorkstation({
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto stark-scroll p-2 space-y-1">
+            <div className="flex-1 min-h-0 overflow-y-auto stark-scroll p-2 space-y-1.5">
               {posts.map((post) => {
                 const isActive = post.id === activeId;
+                const isRenaming = renamingId === post.id;
+                const isConfirmingDel = confirmDeleteId === post.id;
                 const tagColor =
                   post.type === "vlog"
                     ? "text-[#F06A35]"
                     : post.type === "essay"
                       ? "text-[#E5A93C]"
                       : "text-[#9C968B]";
+                const dateStamp = formatPostDate(
+                  post.published_at ?? post.created_at
+                );
 
                 return (
-                  <button
+                  <div
                     key={post.id}
-                    type="button"
-                    onClick={() => loadPostIntoEditor(post)}
-                    className={`w-full text-left px-2.5 py-2 flex items-center justify-between gap-2 text-[11.5px] transition-colors cursor-pointer border ${
+                    className={`group px-2.5 py-2 border transition-colors ${
                       isActive
                         ? "bg-[#22201D] border-[#C2450E] text-[#F2EFE9]"
-                        : "bg-transparent border-transparent text-[#9C968B] hover:bg-[#22201D]/60 hover:text-[#F2EFE9]"
+                        : "bg-transparent border-[#322F2A]/60 text-[#9C968B] hover:bg-[#22201D]/60 hover:text-[#F2EFE9]"
                     }`}
                   >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-1.5 h-1.5 shrink-0 ${
-                          post.status === "published"
-                            ? "bg-[#E5A93C]"
-                            : "bg-[#5E5A53]"
-                        }`}
-                        title={post.status}
-                      />
-                      <span className="truncate">{post.filename}</span>
-                    </span>
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[9.5px] text-[#5E5A53] tabular-nums">
-                        D{String(post.day_number ?? 1).padStart(2, "0")}
+                    {/* Top Row: Filename (or inline rename input) + Rename / Delete actions */}
+                    <div className="flex items-center justify-between gap-1.5">
+                      {isRenaming ? (
+                        <input
+                          autoFocus
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onBlur={() => handleRenamePost(post)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleRenamePost(post);
+                            if (e.key === "Escape") setRenamingId(null);
+                          }}
+                          className="flex-1 min-w-0 bg-[#121110] border border-[#E5A93C] px-1.5 py-0.5 text-[11px] text-[#F2EFE9] outline-none"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => loadPostIntoEditor(post)}
+                          onDoubleClick={() => {
+                            setRenamingId(post.id);
+                            setRenameDraft(post.filename);
+                          }}
+                          className="flex-1 min-w-0 flex items-center gap-2 text-left text-[11.5px] cursor-pointer"
+                          title="Click to open · Double-click to rename"
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 shrink-0 ${
+                              post.status === "published"
+                                ? "bg-[#E5A93C]"
+                                : "bg-[#5E5A53]"
+                            }`}
+                            title={post.status}
+                          />
+                          <span className="truncate font-medium">
+                            {post.filename}
+                          </span>
+                        </button>
+                      )}
+
+                      {!isRenaming ? (
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isConfirmingDel ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePostById(post)}
+                                className="px-1.5 py-0.5 bg-[#C2450E] text-[#FFFFFF] text-[9px] font-semibold cursor-pointer"
+                              >
+                                DEL?
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-1 py-0.5 bg-[#121110] border border-[#4D4840] text-[#9C968B] text-[9px] cursor-pointer"
+                              >
+                                NO
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRenamingId(post.id);
+                                  setRenameDraft(post.filename);
+                                }}
+                                title="Rename blog file"
+                                className="px-1 py-0.5 text-[9.5px] text-[#9C968B] hover:text-[#E5A93C] border border-transparent hover:border-[#4D4840] cursor-pointer"
+                              >
+                                REN
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(post.id)}
+                                title="Delete blog"
+                                className="px-1 py-0.5 text-[10px] text-[#9C968B] hover:text-[#F06A35] border border-transparent hover:border-[#F06A35]/60 cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {/* Bottom Row: Clear Day, Week, Date, Time & Type */}
+                    <button
+                      type="button"
+                      onClick={() => loadPostIntoEditor(post)}
+                      className="w-full mt-1.5 flex items-center justify-between gap-2 text-[9.5px] tabular-nums cursor-pointer"
+                    >
+                      <span className="text-[#9C968B] truncate">
+                        DAY {String(post.day_number ?? 1).padStart(2, "0")} · WK{" "}
+                        {String(post.week_number ?? 1).padStart(2, "0")} ·{" "}
+                        {dateStamp}
                       </span>
-                      <span className={`text-[10px] uppercase ${tagColor}`}>
+                      <span className={`uppercase shrink-0 font-semibold ${tagColor}`}>
                         {post.type}
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                  </div>
                 );
               })}
             </div>
 
-            <div className="p-2 border-t border-[#322F2A] shrink-0">
+            {/* Quick Create Blog Bar */}
+            <div className="p-2 border-t border-[#322F2A] shrink-0 space-y-1.5">
               <button
                 type="button"
-                onClick={handleCreateNew}
-                className="w-full py-2 border border-dashed border-[#4D4840] hover:border-[#E5A93C] text-[#9C968B] hover:text-[#E5A93C] text-[11px] tracking-[0.06em] transition-colors cursor-pointer"
+                onClick={() => handleCreateNew("vlog")}
+                className="w-full py-1.5 border border-dashed border-[#4D4840] hover:border-[#E5A93C] text-[#E5A93C] hover:bg-[#22201D] text-[11px] tracking-[0.06em] transition-colors cursor-pointer"
               >
-                + NEW_ENTRY.MD
+                + NEW_BLOG.MD
               </button>
+              <div className="grid grid-cols-3 gap-1 text-[9.5px]">
+                <button
+                  type="button"
+                  onClick={() => handleCreateNew("vlog")}
+                  className="py-1 bg-[#121110] border border-[#322F2A] hover:border-[#F06A35] text-[#F06A35] cursor-pointer"
+                >
+                  + VLOG
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCreateNew("essay")}
+                  className="py-1 bg-[#121110] border border-[#322F2A] hover:border-[#E5A93C] text-[#E5A93C] cursor-pointer"
+                >
+                  + ESSAY
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCreateNew("build")}
+                  className="py-1 bg-[#121110] border border-[#322F2A] hover:border-[#F2EFE9] text-[#9C968B] hover:text-[#F2EFE9] cursor-pointer"
+                >
+                  + BUILD
+                </button>
+              </div>
             </div>
           </section>
 
@@ -943,10 +1115,14 @@ export function AdminWorkstation({
                 {previewTitle}
               </h1>
               <div className="font-mono text-[11px] text-[#57534E] pb-3 mb-4 border-b border-[#DFDBD0] tabular-nums">
-                day: {String(dayNumber).padStart(2, "0")} · week:{" "}
-                {String(weekNumber).padStart(2, "0")} · type: {type}
-                {duration ? ` · duration: ${duration}` : ""}
-                {activePost ? ` · ${activePost.status}` : ""}
+                DAY {String(dayNumber).padStart(2, "0")} · WEEK{" "}
+                {String(weekNumber).padStart(2, "0")} ·{" "}
+                {formatPostDate(
+                  activePost?.published_at ?? activePost?.created_at ?? null
+                )}{" "}
+                · {type.toUpperCase()}
+                {duration ? ` · ${duration}` : ""}
+                {activePost ? ` · ${activePost.status.toUpperCase()}` : ""}
               </div>
               <MarkdownPaper content={previewBody} compact />
             </div>
