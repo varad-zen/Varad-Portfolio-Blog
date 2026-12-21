@@ -72,3 +72,143 @@ html {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Editorial Motion Keyframes */
+@keyframes draw-branch {
+  from {
+    stroke-dashoffset: 600;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes signal-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.animate-draw-branch {
+  stroke-dasharray: 600;
+  stroke-dashoffset: 600;
+  animation: draw-branch 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-draw-branch-delayed {
+  stroke-dasharray: 600;
+  stroke-dashoffset: 600;
+  animation: draw-branch 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+}
+
+.animate-stage-in {
+  animation: stage-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-signal-ping {
+  animation: signal-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.animate-eq-1 {
+  animation: eq-bar 0.85s ease-in-out infinite;
+}
+.animate-eq-2 {
+  animation: eq-bar 0.65s ease-in-out 0.15s infinite;
+}
+.animate-eq-3 {
+  animation: eq-bar 0.95s ease-in-out 0.3s infinite;
+}
+
+/* Tactile Archival Ink Offset Shadows */
+.ink-shadow-sm {
+  box-shadow: 2px 2px 0px #191714;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.ink-shadow-sm:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4px 4px 0px #191714;
+}
+
+.ink-shadow-sm:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px #191714;
+}
+
+.ink-shadow-md {
+  box-shadow: 3px 3px 0px #191714;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    border-color 200ms ease;
+}
+
+.ink-shadow-md:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0px #191714;
+}
+
+.ink-shadow-md:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1px 0px #191714;
+}
+
+.ink-shadow-accent {
+  box-shadow: 3px 3px 0px #C2450E;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease;
+}
+
+.ink-shadow-accent:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0px #C2450E;
+}
+
+.ink-shadow-accent:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1px 0px #C2450E;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-draw-branch,
+  .animate-draw-branch-delayed {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .animate-stage-in,
+  .animate-signal-ping,
+  .animate-eq-1,
+  .animate-eq-2,
+  .animate-eq-3 {
+    animation: none;
+  }
+}

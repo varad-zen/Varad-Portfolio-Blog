@@ -1,3 +1,6 @@
+"use client";
+
+import { MouseEvent, useRef, useState } from "react";
 import { PORTFOLIO_CONFIG } from "@/data/portfolio";
 
 interface HeroDiagramProps {
@@ -9,26 +12,82 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
   const { brand } = PORTFOLIO_CONFIG;
   const weekLabel = `WK ${String(latestWeek).padStart(2, "0")}`;
 
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [hovering, setHovering] = useState(false);
+  const [pointer, setPointer] = useState({ nx: 0, ny: 0, px: 0, py: 0 });
+
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    const el = frameRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const px = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const py = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    const nx = (px / rect.width) * 2 - 1; // -1 to 1
+    const ny = (py / rect.height) * 2 - 1; // -1 to 1
+    setPointer({ nx, ny, px, py });
+    setHovering(true);
+  };
+
+  const handleMouseLeave = () => {
+    setHovering(false);
+    setPointer({ nx: 0, ny: 0, px: 0, py: 0 });
+  };
+
   return (
-    <div className="relative aspect-square w-full max-w-[460px] ml-auto bg-[#FFFFFF] border-2 border-[#191714] overflow-hidden select-none">
-      {/* Top-right Burnt Tangerine geometric circle */}
+    <div
+      ref={frameRef}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      data-cursor="TRACE"
+      className="relative aspect-square w-full max-w-[460px] ml-auto bg-[#FFFFFF] border-2 border-[#191714] overflow-hidden select-none group"
+    >
+      {/* Interactive Drafting Crosshairs */}
       <div
         aria-hidden="true"
-        className="absolute -top-14 -right-14 w-56 h-56 rounded-full bg-[#C2450E]"
-      />
+        className="pointer-events-none absolute inset-0 z-20 transition-opacity duration-200"
+        style={{ opacity: hovering ? 1 : 0 }}
+      >
+        <div
+          className="absolute top-0 bottom-0 w-px bg-[#191714]/15"
+          style={{ transform: `translate3d(${pointer.px}px, 0, 0)` }}
+        />
+        <div
+          className="absolute left-0 right-0 h-px bg-[#191714]/15"
+          style={{ transform: `translate3d(0, ${pointer.py}px, 0)` }}
+        />
+        <div
+          className="absolute w-2.5 h-2.5 -ml-[5px] -mt-[5px] border border-[#C2450E]"
+          style={{ transform: `translate3d(${pointer.px}px, ${pointer.py}px, 0)` }}
+        />
+      </div>
 
-      {/* Bottom-left hatched Warm Sand block */}
+      {/* Top-right Burnt Tangerine geometric circle (parallax layer 1) */}
       <div
         aria-hidden="true"
-        className="absolute bottom-0 left-0 w-[34%] h-[36%] bg-[#EFECE2] archival-hatch border-t border-r border-[#DFDBD0]"
+        className="absolute -top-14 -right-14 w-56 h-56 rounded-full bg-[#C2450E] transition-transform duration-300 ease-out will-change-transform"
+        style={{
+          transform: `translate3d(${pointer.nx * -12}px, ${pointer.ny * -12}px, 0)`,
+        }}
       />
 
-      {/* Inline SVG Branching Timeline */}
+      {/* Bottom-left hatched Warm Sand block (parallax layer 2) */}
+      <div
+        aria-hidden="true"
+        className="absolute bottom-0 left-0 w-[34%] h-[36%] bg-[#EFECE2] archival-hatch border-t border-r border-[#DFDBD0] transition-transform duration-300 ease-out will-change-transform"
+        style={{
+          transform: `translate3d(${pointer.nx * 5}px, ${pointer.ny * 5}px, 0)`,
+        }}
+      />
+
+      {/* Inline SVG Branching Timeline (parallax layer 3 + draw-in animation) */}
       <svg
         viewBox="0 0 400 400"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="absolute inset-0 w-full h-full pointer-events-none"
+        className="absolute inset-0 w-full h-full pointer-events-none transition-transform duration-300 ease-out will-change-transform"
+        style={{
+          transform: `translate3d(${pointer.nx * -5}px, ${pointer.ny * -5}px, 0)`,
+        }}
         aria-hidden="true"
       >
         {/* Dashed Espresso Ink trunk */}
@@ -48,6 +107,7 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
           stroke="#C2450E"
           strokeWidth="2.25"
           strokeLinecap="round"
+          className="animate-draw-branch"
         />
 
         {/* Secondary Archival Ochre Bezier branch */}
@@ -56,6 +116,7 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
           stroke="#B87A14"
           strokeWidth="1.5"
           strokeLinecap="round"
+          className="animate-draw-branch-delayed"
         />
 
         {/* Subtle vertical registration ticks */}
@@ -72,15 +133,22 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
       {/* Top Monospace Stamps */}
       <div className="relative z-10 flex items-center justify-between px-4 pt-3.5">
         <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-[#57534E] tabular-nums">
-          {brand.fileStamp}
+          {hovering
+            ? `POS // ${String(Math.round(pointer.px)).padStart(3, "0")},${String(Math.round(pointer.py)).padStart(3, "0")}`
+            : brand.fileStamp}
         </span>
         <span className="font-mono text-[11px] font-medium tracking-[0.06em] bg-[#FAF7F0] text-[#191714] px-2 py-0.5 border border-[#191714] tabular-nums">
           {brand.fpsStamp}
         </span>
       </div>
 
-      {/* Central Timeline Card */}
-      <div className="relative z-10 mx-4 mt-14 sm:mt-20 bg-[#FFFFFF] border border-[#191714] px-4 py-4">
+      {/* Central Timeline Card (foreground parallax layer) */}
+      <div
+        className="relative z-10 mx-4 mt-14 sm:mt-20 bg-[#FFFFFF] border border-[#191714] px-4 py-4 transition-transform duration-300 ease-out will-change-transform"
+        style={{
+          transform: `translate3d(${pointer.nx * 7}px, ${pointer.ny * 7}px, 0)`,
+        }}
+      >
         <div className="flex items-center justify-between gap-2 mb-2">
           <span className="font-mono text-[10px] tracking-[0.08em] text-[#57534E] uppercase">
             TIMELINE // STABLE
@@ -104,7 +172,10 @@ export function HeroDiagram({ latestWeek, latestTitle }: HeroDiagramProps) {
         </span>
         <span className="font-mono text-[10px] font-medium tracking-[0.08em] text-[#57534E] flex items-center gap-1.5">
           VERIFIED
-          <span className="inline-block w-2 h-2 rounded-full bg-[#C2450E]" />
+          <span className="relative inline-flex items-center justify-center w-2.5 h-2.5">
+            <span className="absolute inset-0 rounded-full bg-[#C2450E] animate-signal-ping" />
+            <span className="relative inline-block w-2 h-2 rounded-full bg-[#C2450E]" />
+          </span>
         </span>
       </div>
     </div>
