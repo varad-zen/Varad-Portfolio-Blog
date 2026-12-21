@@ -6,6 +6,7 @@ import { Post } from "@/types/database";
 import { formatPostDate, getEmbedUrl } from "@/lib/video";
 import { MarkdownPaper } from "@/components/MarkdownPaper";
 import { DraftingSurface } from "@/components/portfolio/DraftingSurface";
+import { usePublicTheme } from "@/components/portfolio/PublicThemeProvider";
 import { ShadedButton } from "@/components/portfolio/ShadedButton";
 
 interface StudioTapeProps {
@@ -34,6 +35,7 @@ export function StudioTape({
   currentDayPadded,
   currentWeekPadded,
 }: StudioTapeProps) {
+  const { theme } = usePublicTheme();
   const sectionRef = useRef<HTMLElement | null>(null);
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const openTimerRef = useRef<number | null>(null);
@@ -157,8 +159,9 @@ export function StudioTape({
             role="dialog"
             aria-modal="true"
             aria-label={activePost.post.title}
+            data-theme={theme}
             onClick={() => setActivePost(null)}
-            className="fixed inset-0 z-[100] bg-[#191714]/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-backdrop-in"
+            className="public-site fixed inset-0 z-[100] bg-[#191714]/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-backdrop-in"
           >
             <div
               onClick={(e) => e.stopPropagation()}

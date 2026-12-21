@@ -262,6 +262,145 @@ html {
   box-shadow: 1px 1px 0px #C2450E;
 }
 
+/* ============================================================================
+   Public Site Dark Mode (scoped strictly to .public-site — Admin untouched)
+   ============================================================================ */
+.public-site[data-theme="dark"] {
+  background-color: #121110;
+  color: #F2EFE9;
+}
+
+.public-site[data-theme="dark"].paper-dot-grid,
+.public-site[data-theme="dark"] .paper-dot-grid {
+  background-color: #121110;
+  background-image: radial-gradient(rgba(242, 239, 233, 0.11) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.public-site[data-theme="dark"] .archival-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(242, 239, 233, 0.06) 0 4px,
+    transparent 4px 10px
+  );
+}
+
+/* Backgrounds */
+.public-site[data-theme="dark"] .bg-\[\#FAF7F0\],
+.public-site[data-theme="dark"] .bg-\[\#FAF7F0\]\/95,
+.public-site[data-theme="dark"] .bg-\[\#FAF7F0\]\/90,
+.public-site[data-theme="dark"] .bg-\[\#FAF7F0\]\/75,
+.public-site[data-theme="dark"] .bg-\[\#FAF7F0\]\/70,
+.public-site[data-theme="dark"] .bg-\[\#FAF7F0\]\/60 {
+  background-color: #151412;
+}
+
+.public-site[data-theme="dark"] .bg-\[\#FFFFFF\],
+.public-site[data-theme="dark"] .bg-\[\#FFFFFF\]\/85,
+.public-site[data-theme="dark"] .bg-\[\#FFFFFF\]\/80,
+.public-site[data-theme="dark"] .bg-\[\#FFFFFF\]\/60 {
+  background-color: #191816;
+}
+
+.public-site[data-theme="dark"] .bg-\[\#EFECE2\],
+.public-site[data-theme="dark"] .bg-\[\#EFECE2\]\/70,
+.public-site[data-theme="dark"] .bg-\[\#EFECE2\]\/55 {
+  background-color: #22201D;
+}
+
+.public-site[data-theme="dark"] .bg-\[\#FBECE4\],
+.public-site[data-theme="dark"] .hover\:bg-\[\#FBECE4\]:hover {
+  background-color: #2C1D16;
+}
+
+.public-site[data-theme="dark"] .bg-\[\#DFDBD0\] {
+  background-color: #322F2A;
+}
+
+/* Text colors */
+.public-site[data-theme="dark"] .text-\[\#191714\] {
+  color: #F2EFE9;
+}
+
+.public-site[data-theme="dark"] .text-\[\#57534E\],
+.public-site[data-theme="dark"] .text-\[\#57534E\]\/80,
+.public-site[data-theme="dark"] .text-\[\#57534E\]\/75 {
+  color: #9C968B;
+}
+
+.public-site[data-theme="dark"] .text-\[\#191714\]\/\[0\.065\] {
+  color: rgba(242, 239, 233, 0.055);
+}
+
+.public-site[data-theme="dark"] .text-\[\#B87A14\] {
+  color: #E5A93C;
+}
+
+/* Borders */
+.public-site[data-theme="dark"] .border-\[\#191714\],
+.public-site[data-theme="dark"] .border-\[\#191714\]\/40,
+.public-site[data-theme="dark"] .border-\[\#191714\]\/35 {
+  border-color: #4D4840;
+}
+
+.public-site[data-theme="dark"] .border-\[\#DFDBD0\],
+.public-site[data-theme="dark"] .divide-\[\#DFDBD0\] > :not(:last-child) {
+  border-color: #322F2A;
+}
+
+.public-site[data-theme="dark"] .border-\[\#C2450E\] {
+  border-color: #F06A35;
+}
+
+/* Invert dark pills/buttons nicely in dark mode */
+.public-site[data-theme="dark"] .bg-\[\#191714\].text-\[\#FFFFFF\],
+.public-site[data-theme="dark"] .bg-\[\#191714\].text-\[\#FAF7F0\] {
+  background-color: #22201D;
+  color: #F2EFE9;
+  border-color: #4D4840;
+}
+
+/* Dark mode ink shadows */
+.public-site[data-theme="dark"] .ink-shadow-sm {
+  box-shadow: 2px 2px 0px #050504;
+}
+.public-site[data-theme="dark"] .ink-shadow-sm:hover {
+  box-shadow: 4px 4px 0px #C2450E;
+}
+.public-site[data-theme="dark"] .ink-shadow-md {
+  box-shadow: 3px 3px 0px #050504;
+}
+.public-site[data-theme="dark"] .ink-shadow-md:hover {
+  box-shadow: 5px 5px 0px #C2450E;
+}
+
+/* Dark mode SVG hero strokes & crosshairs */
+.public-site[data-theme="dark"] .bg-\[\#191714\]\/15,
+.public-site[data-theme="dark"] .bg-\[\#191714\]\/10 {
+  background-color: rgba(242, 239, 233, 0.14);
+}
+
+.public-site[data-theme="dark"] svg line[stroke="#191714"] {
+  stroke: #9C968B;
+}
+
+.public-site[data-theme="dark"] svg circle[fill="#191714"] {
+  fill: #F2EFE9;
+}
+
+.public-site[data-theme="dark"] svg circle[stroke="#191714"] {
+  stroke: #F2EFE9;
+  fill: #191816;
+}
+
+/* Dark mode scrollbar for modal paper */
+.public-site[data-theme="dark"] .paper-scroll::-webkit-scrollbar-track {
+  background: #121110;
+}
+.public-site[data-theme="dark"] .paper-scroll::-webkit-scrollbar-thumb {
+  background: #3D3933;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-draw-branch,
   .animate-draw-branch-delayed {

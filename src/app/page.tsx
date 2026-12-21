@@ -12,6 +12,10 @@ import { ChronologyRail } from "@/components/portfolio/ChronologyRail";
 import { CursorInstrument } from "@/components/portfolio/CursorInstrument";
 import { HeroDiagram } from "@/components/portfolio/HeroDiagram";
 import { Magnetic } from "@/components/portfolio/Magnetic";
+import {
+  PublicThemeProvider,
+  ThemeToggle,
+} from "@/components/portfolio/PublicThemeProvider";
 import { ProgressBand } from "@/components/portfolio/ProgressBand";
 import { Reveal } from "@/components/portfolio/Reveal";
 import { ScrollTicker } from "@/components/portfolio/ScrollTicker";
@@ -126,7 +130,7 @@ export default async function HomePage() {
     site?.progress_heading ?? PORTFOLIO_CONFIG.progress.heading;
 
   return (
-    <div id="top" className="min-h-screen paper-dot-grid text-[#191714]">
+    <PublicThemeProvider>
       <CursorInstrument />
       <ChronologyRail />
 
@@ -167,18 +171,21 @@ export default async function HomePage() {
             </a>
           </nav>
 
-          <Magnetic strength={0.2}>
-            <ShadedButton
-              href="/admin"
-              variant="dark"
-              cursorTag="TERM"
-              transitionMode="to-dark"
-              className="px-4 py-2 text-[13px]"
-            >
-              <span className="font-mono text-[11px] opacity-80">&gt;_</span>
-              <span>Admin terminal</span>
-            </ShadedButton>
-          </Magnetic>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
+            <Magnetic strength={0.2}>
+              <ShadedButton
+                href="/admin"
+                variant="dark"
+                cursorTag="TERM"
+                transitionMode="to-dark"
+                className="px-4 py-2 text-[13px]"
+              >
+                <span className="font-mono text-[11px] opacity-80">&gt;_</span>
+                <span>Admin terminal</span>
+              </ShadedButton>
+            </Magnetic>
+          </div>
         </div>
       </header>
 
@@ -426,6 +433,6 @@ export default async function HomePage() {
           </Reveal>
         </div>
       </footer>
-    </div>
+    </PublicThemeProvider>
   );
 }

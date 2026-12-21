@@ -55,6 +55,7 @@ export function DraftingSurface({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       data-cursor={cursorTag}
+      data-card-surface="true"
       className={`relative overflow-hidden transition-transform duration-300 ease-out will-change-transform ${className}`}
       style={tilt ? { transform: tiltTransform } : undefined}
     >

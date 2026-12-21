@@ -7,6 +7,7 @@ export function CursorInstrument() {
   const dotRef = useRef<HTMLDivElement | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [inCard, setInCard] = useState(false);
   const [cursorLabel, setCursorLabel] = useState<string | null>(null);
   const [isPointer, setIsPointer] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
@@ -53,11 +54,14 @@ export function CursorInstrument() {
       }
 
       const target = e.target as HTMLElement | null;
+      const insideCard = Boolean(target?.closest("[data-card-surface]"));
+      setInCard(insideCard);
+
       const interactive = target?.closest<HTMLElement>(
         "[data-cursor], a, button, [role='button']"
       );
 
-      if (interactive) {
+      if (interactive && insideCard) {
         setIsPointer(true);
         const customLabel = interactive.getAttribute("data-cursor");
         setCursorLabel(customLabel || null);
@@ -114,12 +118,12 @@ export function CursorInstrument() {
 
       {enabled ? (
         <>
-          {/* Outer Smooth Drafting Ring */}
+          {/* Outer Smooth Drafting Ring (visible only inside cards/surfaces) */}
           <div
             ref={ringRef}
             aria-hidden="true"
             className="fixed top-0 left-0 z-[60] pointer-events-none hidden md:block transition-opacity duration-200"
-            style={{ opacity: visible ? 1 : 0 }}
+            style={{ opacity: visible && inCard ? 1 : 0 }}
           >
             <div
               className={`-translate-x-1/2 -translate-y-1/2 rounded-full border transition-all duration-200 ease-out flex items-center justify-center ${
@@ -137,12 +141,12 @@ export function CursorInstrument() {
             ) : null}
           </div>
 
-          {/* Crisp Instant Center Pip */}
+          {/* Crisp Instant Center Pip (visible only inside cards/surfaces) */}
           <div
             ref={dotRef}
             aria-hidden="true"
             className="fixed top-0 left-0 z-[60] pointer-events-none hidden md:block transition-opacity duration-200"
-            style={{ opacity: visible ? 1 : 0 }}
+            style={{ opacity: visible && inCard ? 1 : 0 }}
           >
             <div
               className={`-translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-150 ${

@@ -44,6 +44,7 @@ export function HeroDiagram({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       data-cursor="TRACE"
+      data-card-surface="true"
       className="relative aspect-square w-full max-w-[440px] mx-auto md:ml-auto bg-[#FFFFFF] border-2 border-[#191714] overflow-hidden select-none group"
     >
       {/* Interactive Drafting Crosshairs */}
