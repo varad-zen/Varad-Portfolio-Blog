@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import Link from "next/link";
+import { usePageTransition } from "@/components/TransitionProvider";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { PORTFOLIO_CONFIG } from "@/data/portfolio";
@@ -94,6 +94,7 @@ export function AdminWorkstation({
   operatorEmail,
 }: AdminWorkstationProps) {
   const router = useRouter();
+  const { navigateWithTransition } = usePageTransition();
   const supabase = useMemo(() => createClient(), []);
   const editorRef = useRef<StarkEditorHandle | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -467,12 +468,19 @@ export function AdminWorkstation({
       {/* Top Workstation Bar (40px) */}
       <header className="h-10 shrink-0 bg-[#191816] border-b border-[#322F2A] px-3 flex items-center justify-between gap-4 text-[11px]">
         <div className="flex items-center gap-3 min-w-0">
-          <Link
-            href="/"
-            className="px-2 py-1 bg-[#22201D] border border-[#4D4840] text-[#F2EFE9] hover:border-[#E5A93C] transition-colors shrink-0"
+          <button
+            type="button"
+            onClick={(e) =>
+              navigateWithTransition(
+                "/",
+                { x: e.clientX, y: e.clientY },
+                "to-paper"
+              )
+            }
+            className="px-2 py-1 bg-[#22201D] border border-[#4D4840] text-[#F2EFE9] hover:border-[#E5A93C] transition-colors shrink-0 cursor-pointer"
           >
             ← PUBLIC SITE
-          </Link>
+          </button>
           <span className="text-[#F06A35] font-semibold tracking-[0.04em] shrink-0">
             {PORTFOLIO_CONFIG.brand.adminOsStamp}
           </span>

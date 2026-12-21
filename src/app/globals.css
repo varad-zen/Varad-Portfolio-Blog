@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@property --iris-r {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0vmax;
+}
+
 @theme inline {
   --font-serif: var(--font-instrument-serif), Georgia, serif;
   --font-sans: var(--font-plus-jakarta-sans), -apple-system, BlinkMacSystemFont, sans-serif;

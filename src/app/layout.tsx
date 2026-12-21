@@ -5,6 +5,7 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import "./globals.css";
+import { TransitionProvider } from "@/components/TransitionProvider";
 
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
@@ -45,7 +46,7 @@ export default function RootLayout({
       className={`${instrumentSerif.variable} ${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
     >
       <body className="font-sans antialiased bg-[#FAF7F0] text-[#191714]">
-        {children}
+        <TransitionProvider>{children}</TransitionProvider>
       </body>
     </html>
   );

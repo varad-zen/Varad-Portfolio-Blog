@@ -211,6 +211,9 @@ export function WorkLedger({ projects }: WorkLedgerProps) {
                     external={!isInternalLink}
                     variant="secondary"
                     cursorTag="OPEN ↗"
+                    transitionMode={
+                      activeProject.ctaUrl === "/admin" ? "to-dark" : undefined
+                    }
                     className="px-4 py-1.5 text-[12px]"
                   >
                     <span>{activeProject.ctaLabel} ↗</span>

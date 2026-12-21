@@ -2,6 +2,10 @@
 
 import { MouseEvent, ReactNode, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  TransitionMode,
+  usePageTransition,
+} from "@/components/TransitionProvider";
 
 interface ShadedButtonProps {
   children: ReactNode;
@@ -10,6 +14,7 @@ interface ShadedButtonProps {
   variant?: "primary" | "secondary" | "dark";
   cursorTag?: string;
   external?: boolean;
+  transitionMode?: TransitionMode;
   className?: string;
 }
 
@@ -20,8 +25,10 @@ export function ShadedButton({
   variant = "primary",
   cursorTag,
   external = false,
+  transitionMode,
   className = "",
 }: ShadedButtonProps) {
+  const { navigateWithTransition } = usePageTransition();
   const ref = useRef<HTMLElement | null>(null);
   const [hovering, setHovering] = useState(false);
   const [spot, setSpot] = useState({ x: 50, y: 50 });
@@ -78,6 +85,16 @@ export function ShadedButton({
           data-cursor={cursorTag}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
+          onClick={(e) => {
+            if (transitionMode) {
+              e.preventDefault();
+              navigateWithTransition(
+                href,
+                { x: e.clientX, y: e.clientY },
+                transitionMode
+              );
+            }
+          }}
           className={baseClasses}
         >
           {innerContent}

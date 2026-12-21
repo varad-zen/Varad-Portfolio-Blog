@@ -1,13 +1,14 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import Link from "next/link";
+import { usePageTransition } from "@/components/TransitionProvider";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { PORTFOLIO_CONFIG } from "@/data/portfolio";
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const { navigateWithTransition } = usePageTransition();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -44,12 +45,19 @@ export default function AdminLoginPage() {
       {/* Top Bar */}
       <header className="h-10 bg-[#191816] border-b border-[#322F2A] px-4 flex items-center justify-between font-mono text-[11px]">
         <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="text-[#9C968B] hover:text-[#F2EFE9] transition-colors"
+          <button
+            type="button"
+            onClick={(e) =>
+              navigateWithTransition(
+                "/",
+                { x: e.clientX, y: e.clientY },
+                "to-paper"
+              )
+            }
+            className="text-[#9C968B] hover:text-[#F2EFE9] transition-colors cursor-pointer"
           >
             ← PUBLIC SITE
-          </Link>
+          </button>
           <span className="text-[#4D4840]">|</span>
           <span className="text-[#F06A35] font-semibold">
             {PORTFOLIO_CONFIG.brand.adminOsStamp}

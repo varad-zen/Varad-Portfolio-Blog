@@ -78,6 +78,7 @@ export default async function HomePage() {
               href="/admin"
               variant="dark"
               cursorTag="TERM"
+              transitionMode="to-dark"
               className="px-4 py-2 text-[13px]"
             >
               <span className="font-mono text-[11px] opacity-80">&gt;_</span>
