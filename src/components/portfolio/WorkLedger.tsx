@@ -36,7 +36,8 @@ export function WorkLedger({ projects }: WorkLedgerProps) {
 
   if (!activeProject) return null;
 
-  const isInternalLink = activeProject.ctaUrl.startsWith("/");
+  const isInternalLink =
+    activeProject.ctaUrl.startsWith("/") || activeProject.ctaUrl.startsWith("#");
   const scrubberPct =
     activeProject.chapters.length > 0
       ? Math.round(((activeChapterIdx + 1) / activeProject.chapters.length) * 100)
@@ -57,7 +58,7 @@ export function WorkLedger({ projects }: WorkLedgerProps) {
       {/* Continuous scroll-scrubbed archival index watermark */}
       <span
         aria-hidden="true"
-        className="pointer-events-none select-none absolute -left-4 top-1/2 font-serif text-[180px] sm:text-[240px] leading-none text-[#191714]/[0.035] will-change-transform"
+        className="pointer-events-none select-none absolute -left-4 top-1/2 font-serif text-[180px] sm:text-[240px] leading-none text-[#191714]/[0.065] will-change-transform"
         style={{ transform: `translate3d(0, calc(-50% + ${parallaxY}px), 0)` }}
       >
         02

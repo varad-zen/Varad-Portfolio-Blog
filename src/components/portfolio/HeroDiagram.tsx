@@ -1,20 +1,21 @@
 "use client";
 
 import { MouseEvent, useRef, useState } from "react";
-import { PORTFOLIO_CONFIG } from "@/data/portfolio";
-
 interface HeroDiagramProps {
   dayPadded: string;
   weekPadded: string;
-  latestTitle?: string;
+  diagramTitle: string;
+  diagramMeta: string;
+  deptStamp: string;
 }
 
 export function HeroDiagram({
   dayPadded,
   weekPadded,
-  latestTitle,
+  diagramTitle,
+  diagramMeta,
+  deptStamp,
 }: HeroDiagramProps) {
-  const { brand } = PORTFOLIO_CONFIG;
 
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [hovering, setHovering] = useState(false);
@@ -43,7 +44,7 @@ export function HeroDiagram({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       data-cursor="TRACE"
-      className="relative aspect-square w-full max-w-[460px] ml-auto bg-[#FFFFFF] border-2 border-[#191714] overflow-hidden select-none group"
+      className="relative aspect-square w-full max-w-[440px] mx-auto md:ml-auto bg-[#FFFFFF] border-2 border-[#191714] overflow-hidden select-none group"
     >
       {/* Interactive Drafting Crosshairs */}
       <div
@@ -153,17 +154,17 @@ export function HeroDiagram({
           </span>
         </div>
         <p className="font-serif text-[23px] sm:text-[26px] leading-[1.15] text-[#191714] truncate">
-          {latestTitle || brand.heroDiagramTitle}
+          {diagramTitle}
         </p>
         <p className="font-mono text-[11px] text-[#57534E] mt-2 tracking-[0.04em] tabular-nums">
-          {brand.heroDiagramMeta}
+          {diagramMeta}
         </p>
       </div>
 
       {/* Bottom Monospace Stamps */}
       <div className="absolute bottom-3.5 left-4 right-4 z-10 flex items-center justify-between">
         <span className="font-mono text-[10px] font-medium tracking-[0.08em] text-[#191714]">
-          {brand.deptStamp}
+          {deptStamp}
         </span>
         <span className="font-mono text-[10px] font-medium tracking-[0.08em] text-[#57534E] flex items-center gap-1.5">
           LIVE LOG

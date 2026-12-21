@@ -13,17 +13,35 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { PORTFOLIO_CONFIG } from "@/data/portfolio";
 import { getJourneyStats } from "@/lib/journey";
-import { MediaAsset, Post, PostChapter, PostType } from "@/types/database";
+import {
+  DbProject,
+  DbRoadmapPhase,
+  MediaAsset,
+  Post,
+  PostChapter,
+  PostType,
+  SiteSettings,
+} from "@/types/database";
 import { parseTimeToSeconds } from "@/lib/video";
 import { MarkdownPaper } from "@/components/MarkdownPaper";
+import {
+  PhasesCmsPanel,
+  ProjectsCmsPanel,
+  SiteSettingsCmsPanel,
+} from "@/components/admin/AdminCmsPanels";
 import {
   StarkEditorHandle,
   StarkMarkdownEditor,
 } from "@/components/admin/StarkMarkdownEditor";
 
+type AdminTab = "logs" | "projects" | "phases" | "site";
+
 interface AdminWorkstationProps {
   initialPosts: Post[];
   initialMedia: MediaAsset[];
+  initialProjects: DbProject[];
+  initialPhases: DbRoadmapPhase[];
+  initialSiteSettings: SiteSettings;
   operatorEmail: string;
 }
 
@@ -91,6 +109,9 @@ function stripLeadingH1(md: string): string {
 export function AdminWorkstation({
   initialPosts,
   initialMedia,
+  initialProjects,
+  initialPhases,
+  initialSiteSettings,
   operatorEmail,
 }: AdminWorkstationProps) {
   const router = useRouter();
@@ -100,8 +121,12 @@ export function AdminWorkstation({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const logEndRef = useRef<HTMLDivElement | null>(null);
 
+  const [activeTab, setActiveTab] = useState<AdminTab>("logs");
   const [posts, setPosts] = useState<Post[]>(initialPosts);
   const [media, setMedia] = useState<MediaAsset[]>(initialMedia);
+  const [projects, setProjects] = useState<DbProject[]>(initialProjects);
+  const [phases, setPhases] = useState<DbRoadmapPhase[]>(initialPhases);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(initialSiteSettings);
   const [activeId, setActiveId] = useState<string>(initialPosts[0]?.id ?? "");
 
   // Editable fields for active post
@@ -111,9 +136,14 @@ export function AdminWorkstation({
   );
 
   const [title, setTitle] = useState(activePost?.title ?? "");
-  const [filename, setFilename] = useState(activePost?.filename ?? "wk01_day01_log.md");
+  const [filename, setFilename] = useState(activePost?.filename ?? "day01_wk01_log.md");
   const [type, setType] = useState<PostType>(activePost?.type ?? "vlog");
-  const [weekNumber, setWeekNumber] = useState<number>(activePost?.week_number ?? getJourneyStats().week);
+  const [dayNumber, setDayNumber] = useState<number>(
+    activePost?.day_number ?? getJourneyStats().day
+  );
+  const [weekNumber, setWeekNumber] = useState<number>(
+    activePost?.week_number ?? getJourneyStats().week
+  );
   const [duration, setDuration] = useState(activePost?.duration ?? "");
   const [videoUrl, setVideoUrl] = useState(activePost?.video_url ?? "");
   const [tagsText, setTagsText] = useState((activePost?.tags ?? []).join(", "));
@@ -176,7 +206,8 @@ export function AdminWorkstation({
       setTitle(post.title);
       setFilename(post.filename);
       setType(post.type);
-      setWeekNumber(post.week_number);
+      setDayNumber(post.day_number ?? 1);
+      setWeekNumber(post.week_number ?? 1);
       setDuration(post.duration ?? "");
       setVideoUrl(post.video_url ?? "");
       setTagsText((post.tags ?? []).join(", "));
@@ -190,12 +221,15 @@ export function AdminWorkstation({
   );
 
   const handleCreateNew = async () => {
-    const journey = getJourneyStats();
-    const nextWeek = journey.week;
+    // Uses real calendar Day/Week from Supabase journey_start_date
+    // (e.g. if Day 3 was missed, creating a post on Day 4 logs Day 04 automatically)
+    const journey = getJourneyStats(siteSettings.journey_start_date);
+    const currentDay = journey.day;
+    const currentWeek = journey.week;
     const stamp = Date.now().toString().slice(-4);
     const newFilename = `day${journey.dayPadded}_wk${journey.weekPadded}_${stamp}.md`;
-    const newTitle = `Day ${journey.day} Studio Log`;
-    const newContent = `# ${newTitle}\n\nDocumenting what I built, broke, and filmed this week.\n\n## Key Takeaway\nType \`/\` for Markdown snippets or start typing for word autocomplete.\n`;
+    const newTitle = `Day ${currentDay} Studio Log`;
+    const newContent = `# ${newTitle}\n\nDocumenting what I built, broke, and filmed today.\n\n## Key Takeaway\nType \`/\` for Markdown snippets or start typing for word autocomplete.\n`;
 
     setSavingState("draft");
     const { data, error } = await supabase
@@ -206,8 +240,9 @@ export function AdminWorkstation({
         title: newTitle,
         type: "vlog",
         status: "draft",
-        week_number: nextWeek,
-        summary: "Documenting what I built, broke, and filmed this week.",
+        day_number: currentDay,
+        week_number: currentWeek,
+        summary: "Documenting what I built, broke, and filmed today.",
         content_md: newContent,
         duration: "03:00",
         chapters: [],
@@ -266,6 +301,7 @@ export function AdminWorkstation({
         filename: cleanFilename,
         type,
         status: targetStatus,
+        day_number: Math.max(1, Number(dayNumber) || 1),
         week_number: Math.max(1, Number(weekNumber) || 1),
         summary: resolvedSummary,
         content_md: contentMd,
@@ -315,11 +351,13 @@ export function AdminWorkstation({
         setStatusMessage(`SAVED DRAFT // ${updated.filename.toUpperCase()}`);
         pushLog(`saved draft ${updated.filename} to supabase`, "amber");
       }
+      router.refresh();
     },
     [
       activePost,
       chaptersText,
       contentMd,
+      dayNumber,
       duration,
       filename,
       isFeatured,
@@ -482,18 +520,33 @@ export function AdminWorkstation({
             ← PUBLIC SITE
           </button>
           <span className="text-[#F06A35] font-semibold tracking-[0.04em] shrink-0">
-            {PORTFOLIO_CONFIG.brand.adminOsStamp}
+            {siteSettings.admin_os_stamp}
           </span>
-          <span className="text-[#5E5A53]">/</span>
-          <span className="text-[#9C968B] truncate">
-            ~/journal/{filename}
-          </span>
+          <span className="text-[#5E5A53]">|</span>
+          <div className="flex items-center gap-1 shrink-0">
+            {(["logs", "projects", "phases", "site"] as AdminTab[]).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                className={`px-2 py-0.5 text-[10.5px] uppercase tracking-[0.06em] border transition-colors cursor-pointer ${
+                  activeTab === tab
+                    ? "bg-[#22201D] border-[#E5A93C] text-[#E5A93C]"
+                    : "border-transparent text-[#9C968B] hover:text-[#F2EFE9]"
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+          {activeTab === "logs" ? (
+            <span className="text-[#9C968B] truncate hidden lg:inline">
+              ~/journal/{filename}
+            </span>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="hidden xl:inline text-[#9C968B] mr-2">
-            16:9 WORKSPACE
-          </span>
           <button
             type="button"
             onClick={handleSignOut}
@@ -501,27 +554,57 @@ export function AdminWorkstation({
           >
             SIGN OUT
           </button>
-          <button
-            type="button"
-            disabled={!activePost || savingState !== "idle"}
-            onClick={() => persistPost("draft")}
-            className="px-3 py-1 bg-[#22201D] border border-[#4D4840] text-[#F2EFE9] hover:border-[#E5A93C] disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            {savingState === "draft" ? "SAVING..." : "SAVE DRAFT"}
-          </button>
-          <button
-            type="button"
-            disabled={!activePost || savingState !== "idle"}
-            onClick={() => persistPost("published")}
-            className="px-3 py-1 bg-[#C2450E] hover:bg-[#F06A35] text-[#FFFFFF] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            {savingState === "publish" ? "PUBLISHING..." : "PUBLISH TO TAPE"}
-          </button>
+          {activeTab === "logs" ? (
+            <>
+              <button
+                type="button"
+                disabled={!activePost || savingState !== "idle"}
+                onClick={() => persistPost("draft")}
+                className="px-3 py-1 bg-[#22201D] border border-[#4D4840] text-[#F2EFE9] hover:border-[#E5A93C] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {savingState === "draft" ? "SAVING..." : "SAVE DRAFT"}
+              </button>
+              <button
+                type="button"
+                disabled={!activePost || savingState !== "idle"}
+                onClick={() => persistPost("published")}
+                className="px-3 py-1 bg-[#C2450E] hover:bg-[#F06A35] text-[#FFFFFF] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {savingState === "publish" ? "PUBLISHING..." : "PUBLISH TO TAPE"}
+              </button>
+            </>
+          ) : null}
         </div>
       </header>
 
-      {/* 12-Column Cockpit Grid */}
-      <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 p-3">
+      {/* Main Content Area: Switchable CMS Tabs */}
+      {activeTab === "projects" ? (
+        <ProjectsCmsPanel
+          supabase={supabase}
+          projects={projects}
+          setProjects={setProjects}
+          onLog={pushLog}
+          onStatus={setStatusMessage}
+        />
+      ) : activeTab === "phases" ? (
+        <PhasesCmsPanel
+          supabase={supabase}
+          phases={phases}
+          setPhases={setPhases}
+          onLog={pushLog}
+          onStatus={setStatusMessage}
+        />
+      ) : activeTab === "site" ? (
+        <SiteSettingsCmsPanel
+          supabase={supabase}
+          settings={siteSettings}
+          setSettings={setSiteSettings}
+          onLog={pushLog}
+          onStatus={setStatusMessage}
+        />
+      ) : (
+        /* 12-Column Cockpit Grid (LOGS) */
+        <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 p-3">
         {/* Left Rail (3 cols): ARCHIVE_TREE + SYS_TELEMETRY */}
         <div className="col-span-3 flex flex-col gap-3 min-h-0">
           {/* WIN_01 // ARCHIVE_TREE */}
@@ -567,8 +650,13 @@ export function AdminWorkstation({
                       />
                       <span className="truncate">{post.filename}</span>
                     </span>
-                    <span className={`text-[10px] uppercase shrink-0 ${tagColor}`}>
-                      {post.type}
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[9.5px] text-[#5E5A53] tabular-nums">
+                        D{String(post.day_number ?? 1).padStart(2, "0")}
+                      </span>
+                      <span className={`text-[10px] uppercase ${tagColor}`}>
+                        {post.type}
+                      </span>
                     </span>
                   </button>
                 );
@@ -714,7 +802,23 @@ export function AdminWorkstation({
                     <option value="build">BUILD</option>
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
+                  <div>
+                    <label className="block text-[9.5px] text-[#9C968B] mb-1">
+                      DAY
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={dayNumber}
+                      onChange={(e) => {
+                        const nextDay = Math.max(1, Number(e.target.value) || 1);
+                        setDayNumber(nextDay);
+                        setWeekNumber(Math.floor((nextDay - 1) / 7) + 1);
+                      }}
+                      className="w-full bg-[#121110] border border-[#4D4840] px-2 py-1 text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
+                    />
+                  </div>
                   <div>
                     <label className="block text-[9.5px] text-[#9C968B] mb-1">
                       WEEK
@@ -839,7 +943,8 @@ export function AdminWorkstation({
                 {previewTitle}
               </h1>
               <div className="font-mono text-[11px] text-[#57534E] pb-3 mb-4 border-b border-[#DFDBD0] tabular-nums">
-                week: {String(weekNumber).padStart(2, "0")} · type: {type}
+                day: {String(dayNumber).padStart(2, "0")} · week:{" "}
+                {String(weekNumber).padStart(2, "0")} · type: {type}
                 {duration ? ` · duration: ${duration}` : ""}
                 {activePost ? ` · ${activePost.status}` : ""}
               </div>
@@ -914,6 +1019,7 @@ export function AdminWorkstation({
           </section>
         </div>
       </div>
+      )}
 
       {/* Bottom Status Bar (32px) */}
       <footer className="h-8 shrink-0 bg-[#191816] border-t border-[#322F2A] px-3 flex items-center justify-between text-[11px] text-[#9C968B]">

@@ -121,6 +121,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
       pushTimerRef.current = window.setTimeout(() => {
         setOverlay((prev) => ({ ...prev, phase: "holding" }));
         router.push(href);
+        router.refresh();
 
         // Safety fallback if route doesn't change
         fadeTimerRef.current = window.setTimeout(() => {

@@ -52,13 +52,24 @@ export function getEmbedUrl(
 export function formatPostDate(iso: string | null): string {
   if (!iso) return "DRAFT";
   try {
-    return new Intl.DateTimeFormat("en-US", {
+    const d = new Date(iso);
+    const datePart = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
       month: "short",
       day: "2-digit",
       year: "numeric",
     })
-      .format(new Date(iso))
+      .format(d)
       .toUpperCase();
+    const timePart = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+      .format(d)
+      .toUpperCase();
+    return `${datePart} · ${timePart}`;
   } catch {
     return "RECENT";
   }

@@ -14,13 +14,14 @@ interface StudioTapeProps {
   currentWeekPadded: string;
 }
 
-function getPostDayMeta(post: Post, index: number, total: number) {
-  const dayNum = Math.max(1, total - index);
-  const weekNum = Math.max(1, Math.floor((dayNum - 1) / 7) + 1);
-  const wk =
-    post.week_number && post.week_number <= weekNum ? post.week_number : weekNum;
+function getPostDayMeta(post: Post) {
+  const dayNum = Math.max(1, post.day_number ?? 1);
+  const weekNum = Math.max(
+    1,
+    post.week_number ?? Math.floor((dayNum - 1) / 7) + 1
+  );
   const dayPadded = String(dayNum).padStart(2, "0");
-  const weekPadded = String(wk).padStart(2, "0");
+  const weekPadded = String(weekNum).padStart(2, "0");
   return {
     dayPadded,
     weekPadded,
@@ -322,7 +323,7 @@ export function StudioTape({
       {/* Continuous scroll-scrubbed archival index watermark */}
       <span
         aria-hidden="true"
-        className="pointer-events-none select-none absolute -right-4 top-28 font-serif text-[180px] sm:text-[240px] leading-none text-[#191714]/[0.035] will-change-transform"
+        className="pointer-events-none select-none absolute -right-4 top-28 font-serif text-[180px] sm:text-[240px] leading-none text-[#191714]/[0.065] will-change-transform"
         style={{ transform: `translate3d(0, ${parallaxY}px, 0)` }}
       >
         03
@@ -349,7 +350,7 @@ export function StudioTape({
         <div className="space-y-5">
           {posts.map((post, idx) => {
             const isLatest = idx === 0;
-            const meta = getPostDayMeta(post, idx, posts.length);
+            const meta = getPostDayMeta(post);
             const hasVideo = Boolean(post.video_url);
             const chapters = Array.isArray(post.chapters) ? post.chapters : [];
 

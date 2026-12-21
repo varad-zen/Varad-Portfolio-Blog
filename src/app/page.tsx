@@ -1,8 +1,13 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PORTFOLIO_CONFIG } from "@/data/portfolio";
+import { PORTFOLIO_CONFIG, ProjectItem, RoadmapPhase } from "@/data/portfolio";
 import { getJourneyStats } from "@/lib/journey";
-import { Post } from "@/types/database";
+import {
+  DbProject,
+  DbRoadmapPhase,
+  Post,
+  SiteSettings,
+} from "@/types/database";
 import { ChronologyRail } from "@/components/portfolio/ChronologyRail";
 import { CursorInstrument } from "@/components/portfolio/CursorInstrument";
 import { HeroDiagram } from "@/components/portfolio/HeroDiagram";
@@ -16,20 +21,109 @@ import { WorkLedger } from "@/components/portfolio/WorkLedger";
 import { StudioTape } from "@/components/portfolio/StudioTape";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function HomePage() {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("posts")
-    .select("*")
-    .eq("status", "published")
-    .order("is_featured", { ascending: false })
-    .order("week_number", { ascending: false })
-    .order("published_at", { ascending: false });
 
-  const posts: Post[] = (data ?? []) as Post[];
-  const journey = getJourneyStats();
-  const { brand, progress, projects, skills, links } = PORTFOLIO_CONFIG;
+  const [
+    { data: siteData },
+    { data: phasesData },
+    { data: projectsData },
+    { data: postsData },
+  ] = await Promise.all([
+    supabase.from("site_settings").select("*").eq("id", "main").maybeSingle(),
+    supabase
+      .from("roadmap_phases")
+      .select("*")
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("projects")
+      .select("*")
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("posts")
+      .select("*")
+      .eq("status", "published")
+      .order("day_number", { ascending: false })
+      .order("published_at", { ascending: false }),
+  ]);
+
+  const site = siteData as SiteSettings | null;
+  const posts: Post[] = (postsData ?? []) as Post[];
+
+  const phases: RoadmapPhase[] =
+    phasesData && phasesData.length > 0
+      ? (phasesData as DbRoadmapPhase[]).map((p) => ({
+          code: p.code,
+          shortLabel: p.short_label,
+          status: p.status,
+          title: p.title,
+          focus: p.focus,
+          description: p.description,
+          topics: p.topics ?? [],
+          deliverables: p.deliverables ?? [],
+        }))
+      : PORTFOLIO_CONFIG.progress.phases;
+
+  const projects: ProjectItem[] =
+    projectsData && projectsData.length > 0
+      ? (projectsData as DbProject[]).map((p) => ({
+          id: p.id,
+          index: p.index_label,
+          title: p.title,
+          meta: p.meta,
+          badge: p.badge,
+          description: p.description,
+          scrubberLabel: p.scrubber_label,
+          scrubberTime: p.scrubber_time,
+          chapters: Array.isArray(p.chapters) ? p.chapters : [],
+          stackLabel: p.stack_label,
+          ctaLabel: p.cta_label,
+          ctaUrl: p.cta_url,
+        }))
+      : PORTFOLIO_CONFIG.projects;
+
+  const activePhaseIdx = Math.max(
+    0,
+    phases.findIndex((p) => p.status === "active")
+  );
+  const currentPhaseNum = activePhaseIdx + 1;
+  const activePhase = phases[activePhaseIdx] ?? phases[0];
+
+  const journey = getJourneyStats(site?.journey_start_date);
+
+  // Resolved site settings (100% from Supabase with safe fallback)
+  const name = site?.name ?? PORTFOLIO_CONFIG.brand.name;
+  const roleStamp = site?.role_stamp ?? PORTFOLIO_CONFIG.brand.roleStamp;
+  const deptStamp = site?.dept_stamp ?? PORTFOLIO_CONFIG.brand.deptStamp;
+  const heroTitleTop = site?.hero_title_top ?? PORTFOLIO_CONFIG.brand.heroTitleTop;
+  const heroTitleEmphasis =
+    site?.hero_title_emphasis ?? PORTFOLIO_CONFIG.brand.heroTitleEmphasis;
+  const heroTitleEnd = site?.hero_title_end ?? PORTFOLIO_CONFIG.brand.heroTitleEnd;
+  const heroLead = site?.hero_lead ?? PORTFOLIO_CONFIG.brand.heroLead;
+  const heroDiagramTitle =
+    site?.hero_diagram_title ?? PORTFOLIO_CONFIG.brand.heroDiagramTitle;
+  const heroDiagramMeta =
+    activePhase
+      ? `${activePhase.code} · ${activePhase.title.toUpperCase()}`
+      : (site?.hero_diagram_meta ?? PORTFOLIO_CONFIG.brand.heroDiagramMeta);
+  const heroPills =
+    site?.hero_pills?.length ? site.hero_pills : PORTFOLIO_CONFIG.brand.heroPills;
+  const footerBio = site?.footer_bio ?? PORTFOLIO_CONFIG.brand.footerBio;
+  const availabilityStamp =
+    site?.availability_stamp ?? PORTFOLIO_CONFIG.brand.availabilityStamp;
+  const skillsCode =
+    site?.skills_code?.length ? site.skills_code : PORTFOLIO_CONFIG.skills.code;
+  const skillsVideo =
+    site?.skills_video?.length ? site.skills_video : PORTFOLIO_CONFIG.skills.video;
+  const email = site?.email ?? PORTFOLIO_CONFIG.links.email;
+  const githubUrl = site?.github_url ?? PORTFOLIO_CONFIG.links.github;
+  const githubLabel = site?.github_label ?? PORTFOLIO_CONFIG.links.githubLabel;
+  const linkedinUrl = site?.linkedin_url ?? PORTFOLIO_CONFIG.links.linkedin;
+  const linkedinLabel = site?.linkedin_label ?? PORTFOLIO_CONFIG.links.linkedinLabel;
+  const progressHeading =
+    site?.progress_heading ?? PORTFOLIO_CONFIG.progress.heading;
 
   return (
     <div id="top" className="min-h-screen paper-dot-grid text-[#191714]">
@@ -42,7 +136,7 @@ export default async function HomePage() {
           <Link href="/" className="flex items-center gap-2.5 group">
             <span className="w-3 h-3 rounded-full bg-[#C2450E] inline-block transition-transform duration-300 group-hover:scale-125" />
             <span className="font-serif text-[26px] leading-none text-[#191714] group-hover:text-[#C2450E] transition-colors">
-              {brand.name}
+              {name}
             </span>
           </Link>
 
@@ -90,44 +184,44 @@ export default async function HomePage() {
 
       <main>
         {/* Hero Section (Asymmetric 12-col split) */}
-        <section className="py-12 sm:py-20">
+        <section className="py-10 sm:py-16 lg:py-20">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-8 items-center">
               {/* Left 7 cols */}
-              <div className="lg:col-span-7">
+              <div className="md:col-span-7">
                 <Reveal delayMs={0}>
                   <div className="flex flex-wrap items-center gap-3 mb-6">
                     <span className="font-mono text-[11px] font-medium uppercase bg-[#C2450E] text-[#FFFFFF] px-3 py-1 rounded-full tabular-nums">
                       DAY {journey.dayPadded} · WEEK {journey.weekPadded} // STUDIO LOG
                     </span>
                     <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#57534E]">
-                      {brand.roleStamp}
+                      {roleStamp}
                     </span>
                   </div>
                 </Reveal>
 
                 <Reveal delayMs={80}>
-                  <h1 className="font-serif text-[44px] sm:text-[64px] lg:text-[72px] leading-[1.0] tracking-[-1px] text-[#191714] mb-6">
-                    {brand.heroTitleTop}
+                  <h1 className="font-serif text-[42px] sm:text-[52px] lg:text-[72px] leading-[1.0] tracking-[-1px] text-[#191714] mb-6">
+                    {heroTitleTop}
                     <br />
-                    <em className="italic text-[#C2450E]">{brand.heroTitleEmphasis}</em>{" "}
-                    {brand.heroTitleEnd}
+                    <em className="italic text-[#C2450E]">{heroTitleEmphasis}</em>{" "}
+                    {heroTitleEnd}
                   </h1>
                 </Reveal>
 
                 <Reveal delayMs={150}>
                   <p className="font-sans text-[16px] sm:text-[18px] leading-[26px] sm:leading-[28px] text-[#57534E] max-w-[560px] mb-6">
-                    {brand.heroLead}
+                    {heroLead}
                   </p>
                 </Reveal>
 
-                {/* Interactive Tactile Skill Pills */}
+                {/* Interactive Tactile Skill Pills (3 + 3 grid) */}
                 <Reveal delayMs={210}>
-                  <div className="flex flex-wrap gap-2 mb-8">
-                    {brand.heroPills.map((pill) => (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-w-[490px] mb-8">
+                    {heroPills.map((pill) => (
                       <span
                         key={pill}
-                        className="font-mono text-[12px] text-[#191714] bg-[#FFFFFF] border border-[#191714]/35 px-3 py-1 rounded-full ink-shadow-sm hover:border-[#C2450E] hover:bg-[#FBECE4] cursor-default"
+                        className="font-mono text-[12px] text-center text-[#191714] bg-[#FFFFFF] border border-[#191714]/35 px-3 py-1.5 rounded-full ink-shadow-sm hover:border-[#C2450E] hover:bg-[#FBECE4] cursor-default whitespace-nowrap"
                       >
                         {pill}
                       </span>
@@ -164,11 +258,14 @@ export default async function HomePage() {
               </div>
 
               {/* Right 5 cols: Interactive Cursor-Reactive Branching Timeline Diagram */}
-              <div className="lg:col-span-5">
+              <div className="md:col-span-5">
                 <Reveal delayMs={140}>
                   <HeroDiagram
                     dayPadded={journey.dayPadded}
                     weekPadded={journey.weekPadded}
+                    diagramTitle={heroDiagramTitle}
+                    diagramMeta={heroDiagramMeta}
+                    deptStamp={deptStamp}
                   />
                 </Reveal>
               </div>
@@ -180,24 +277,26 @@ export default async function HomePage() {
         <ScrollTicker
           dayPadded={journey.dayPadded}
           weekPadded={journey.weekPadded}
+          activePhaseLabel={heroDiagramMeta}
+          pills={heroPills}
         />
 
-        {/* 01 // Progress Over Time (5-Phase Engineering Roadmap) */}
+        {/* 01 // Progress Over Time (5-Phase Engineering Roadmap from Supabase) */}
         <ProgressBand
-          heading={progress.heading}
+          heading={progressHeading}
           dayPadded={journey.dayPadded}
           weekPadded={journey.weekPadded}
-          currentPhase={progress.currentPhase}
-          totalPhases={progress.totalPhases}
-          phases={progress.phases}
+          currentPhase={currentPhaseNum}
+          totalPhases={phases.length}
+          phases={phases}
         />
 
-        {/* 02 // Projects & Reels (Cursor-Shaded Ledger + Drafting Inspector Stage) */}
+        {/* 02 // Projects & Reels (from Supabase) */}
         <Reveal>
           <WorkLedger projects={projects} />
         </Reveal>
 
-        {/* Live Scroll-Triggered Journey Counters */}
+        {/* Compact Scroll-Triggered Journey Counters */}
         <StatsCounterBand
           days={journey.day}
           weeks={journey.week}
@@ -205,7 +304,7 @@ export default async function HomePage() {
           projectsCount={projects.length}
         />
 
-        {/* 03 // Timecoded Vlogs & Essays (The Studio Tape) */}
+        {/* 03 // Daily Vlogs & Notes (from Supabase) */}
         <Reveal>
           <StudioTape
             posts={posts}
@@ -215,12 +314,18 @@ export default async function HomePage() {
         </Reveal>
       </main>
 
-      {/* Footer (3-Column Layout) */}
+      {/* Footer (3-Column Layout, from Supabase) */}
       <footer
         id="contact"
-        className="bg-[#FAF7F0] border-t border-[#191714] py-14 sm:py-16"
+        className="relative overflow-hidden bg-[#FAF7F0] border-t border-[#191714] py-14 sm:py-16"
       >
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -left-4 top-1/2 -translate-y-1/2 font-serif text-[180px] sm:text-[240px] leading-none text-[#191714]/[0.065]"
+        >
+          04
+        </span>
+        <div className="relative z-10 max-w-[1200px] mx-auto px-4 sm:px-8">
           <Reveal>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
               {/* Col 1: Bio + Availability Stamp */}
@@ -228,14 +333,14 @@ export default async function HomePage() {
                 <div className="flex items-center gap-2.5 mb-3">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#C2450E] inline-block" />
                   <span className="font-serif text-[26px] leading-none text-[#191714]">
-                    {brand.name}
+                    {name}
                   </span>
                 </div>
                 <p className="font-sans text-[14px] leading-[22px] text-[#57534E] max-w-sm mb-4">
-                  {brand.footerBio}
+                  {footerBio}
                 </p>
                 <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#C2450E]">
-                  {brand.availabilityStamp}
+                  {availabilityStamp}
                 </p>
               </div>
 
@@ -250,7 +355,7 @@ export default async function HomePage() {
                       CODE
                     </p>
                     <ul className="space-y-1.5 font-sans text-[14px] text-[#57534E]">
-                      {skills.code.map((skill) => (
+                      {skillsCode.map((skill) => (
                         <li
                           key={skill}
                           className="transition-all duration-150 hover:text-[#191714] hover:translate-x-1"
@@ -265,7 +370,7 @@ export default async function HomePage() {
                       FILMMAKING
                     </p>
                     <ul className="space-y-1.5 font-sans text-[14px] text-[#57534E]">
-                      {skills.video.map((skill) => (
+                      {skillsVideo.map((skill) => (
                         <li
                           key={skill}
                           className="transition-all duration-150 hover:text-[#191714] hover:translate-x-1"
@@ -286,44 +391,33 @@ export default async function HomePage() {
                 <ul className="space-y-2.5 font-mono text-[12px] text-[#57534E]">
                   <li>
                     <a
-                      href={`mailto:${links.email}`}
+                      href={`mailto:${email}`}
                       data-cursor="MAIL"
                       className="inline-block hover:text-[#C2450E] hover:translate-x-1 transition-all duration-150"
                     >
-                      ✉ {links.email}
+                      ✉ {email}
                     </a>
                   </li>
                   <li>
                     <a
-                      href={links.github}
+                      href={githubUrl}
                       target="_blank"
                       rel="noreferrer"
                       data-cursor="OPEN ↗"
                       className="inline-block hover:text-[#C2450E] hover:translate-x-1 transition-all duration-150"
                     >
-                      &lt;&gt; {links.githubLabel}
+                      &lt;&gt; {githubLabel}
                     </a>
                   </li>
                   <li>
                     <a
-                      href={links.youtube}
+                      href={linkedinUrl}
                       target="_blank"
                       rel="noreferrer"
                       data-cursor="OPEN ↗"
                       className="inline-block hover:text-[#C2450E] hover:translate-x-1 transition-all duration-150"
                     >
-                      ▶ {links.youtubeLabel}
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={links.linkedin}
-                      target="_blank"
-                      rel="noreferrer"
-                      data-cursor="OPEN ↗"
-                      className="inline-block hover:text-[#C2450E] hover:translate-x-1 transition-all duration-150"
-                    >
-                      in {links.linkedinLabel}
+                      in {linkedinLabel}
                     </a>
                   </li>
                 </ul>

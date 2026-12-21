@@ -90,7 +90,7 @@ export function ProgressBand({
       {/* Continuous scroll-scrubbed archival index watermark */}
       <span
         aria-hidden="true"
-        className="pointer-events-none select-none absolute -right-4 top-1/2 font-serif text-[180px] sm:text-[240px] leading-none text-[#191714]/[0.035] will-change-transform"
+        className="pointer-events-none select-none absolute -right-4 top-1/2 font-serif text-[180px] sm:text-[240px] leading-none text-[#191714]/[0.065] will-change-transform"
         style={{ transform: `translate3d(0, calc(-50% + ${parallaxY}px), 0)` }}
       >
         01

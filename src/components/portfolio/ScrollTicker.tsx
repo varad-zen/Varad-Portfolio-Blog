@@ -5,18 +5,16 @@ import { useEffect, useState } from "react";
 interface ScrollTickerProps {
   dayPadded: string;
   weekPadded: string;
+  activePhaseLabel: string;
+  pills: string[];
 }
 
-const ITEMS = [
-  "PHASE 01 // WEB FOUNDATIONS",
-  "HTML · CSS · JAVASCRIPT",
-  "NEXT.JS · REACT · TYPESCRIPT",
-  "PYTHON · AI & ML",
-  "KJSCE // ENGINEERING",
-  "FILMMAKING & DAILY LOGS",
-];
-
-export function ScrollTicker({ dayPadded, weekPadded }: ScrollTickerProps) {
+export function ScrollTicker({
+  dayPadded,
+  weekPadded,
+  activePhaseLabel,
+  pills,
+}: ScrollTickerProps) {
   const [shiftX, setShiftX] = useState(0);
 
   useEffect(() => {
@@ -32,8 +30,12 @@ export function ScrollTicker({ dayPadded, weekPadded }: ScrollTickerProps) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const dayStamp = `DAY ${dayPadded} · WEEK ${weekPadded} // STUDIO LOG`;
-  const entries = [dayStamp, ...ITEMS, dayStamp, ...ITEMS];
+  const baseItems = [
+    `DAY ${dayPadded} · WEEK ${weekPadded} // STUDIO LOG`,
+    activePhaseLabel,
+    ...pills,
+  ];
+  const entries = [...baseItems, ...baseItems];
 
   return (
     <div

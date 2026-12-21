@@ -1,7 +1,7 @@
-// Journey Day & Week counter anchored to Day 1 (today: 2026-12-22 IST)
+// Journey Day & Week counter anchored to journey_start_date from Supabase (default: 2026-12-22 IST)
 // Automatically increments every calendar day in Asia/Kolkata timezone.
 
-const JOURNEY_START_ISO = "2026-12-22";
+const DEFAULT_JOURNEY_START_ISO = "2026-12-22";
 
 function getTodayDateStringInIST(): string {
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -21,9 +21,13 @@ export interface JourneyStats {
   startDate: string;
 }
 
-export function getJourneyStats(): JourneyStats {
+export function getJourneyStats(startIso = DEFAULT_JOURNEY_START_ISO): JourneyStats {
+  const safeStart = /^\d{4}-\d{2}-\d{2}$/.test(startIso)
+    ? startIso
+    : DEFAULT_JOURNEY_START_ISO;
+
   const todayStr = getTodayDateStringInIST();
-  const startMs = Date.parse(`${JOURNEY_START_ISO}T00:00:00Z`);
+  const startMs = Date.parse(`${safeStart}T00:00:00Z`);
   const todayMs = Date.parse(`${todayStr}T00:00:00Z`);
 
   const diffDays = Math.floor((todayMs - startMs) / (1000 * 60 * 60 * 24));
@@ -35,6 +39,6 @@ export function getJourneyStats(): JourneyStats {
     week,
     dayPadded: String(day).padStart(2, "0"),
     weekPadded: String(week).padStart(2, "0"),
-    startDate: JOURNEY_START_ISO,
+    startDate: safeStart,
   };
 }
