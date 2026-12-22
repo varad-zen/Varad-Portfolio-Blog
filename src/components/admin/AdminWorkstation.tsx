@@ -146,10 +146,13 @@ export function AdminWorkstation({
   );
   const [duration, setDuration] = useState(activePost?.duration ?? "");
   const [videoUrl, setVideoUrl] = useState(activePost?.video_url ?? "");
-  const [tagsText, setTagsText] = useState((activePost?.tags ?? []).join(", "));
-  const [chaptersText, setChaptersText] = useState(
-    formatChaptersInput(activePost?.chapters ?? [])
+  const [tagsList, setTagsList] = useState<string[]>(activePost?.tags ?? []);
+  const [tagInput, setTagInput] = useState("");
+  const [chaptersList, setChaptersList] = useState<PostChapter[]>(
+    Array.isArray(activePost?.chapters) ? activePost.chapters : []
   );
+  const [chapTimeInput, setChapTimeInput] = useState("");
+  const [chapLabelInput, setChapLabelInput] = useState("");
   const [isFeatured, setIsFeatured] = useState(activePost?.is_featured ?? false);
   const [contentMd, setContentMd] = useState(activePost?.content_md ?? "");
 
@@ -213,8 +216,11 @@ export function AdminWorkstation({
       setWeekNumber(post.week_number ?? 1);
       setDuration(post.duration ?? "");
       setVideoUrl(post.video_url ?? "");
-      setTagsText((post.tags ?? []).join(", "));
-      setChaptersText(formatChaptersInput(post.chapters ?? []));
+      setTagsList(Array.isArray(post.tags) ? post.tags : []);
+      setTagInput("");
+      setChaptersList(Array.isArray(post.chapters) ? post.chapters : []);
+      setChapTimeInput("");
+      setChapLabelInput("");
       setIsFeatured(post.is_featured);
       setContentMd(post.content_md);
       setStatusMessage(`LOADED // ${post.filename.toUpperCase()}`);
@@ -223,36 +229,40 @@ export function AdminWorkstation({
     [pushLog]
   );
 
-  const handleCreateNew = async (newType: PostType = "vlog") => {
-    // Uses real calendar Day/Week from Supabase journey_start_date
-    // (e.g. if Day 3 was missed, creating a post on Day 4 logs Day 04 automatically)
+  const triggerSiteRevalidate = useCallback(() => {
+    fetch("/api/revalidate", { method: "POST" }).catch(() => {
+      // ignore network errors
+    });
+    router.refresh();
+  }, [router]);
+
+  const handleCreateNew = async () => {
     const journey = getJourneyStats(siteSettings.journey_start_date);
     const currentDay = journey.day;
     const currentWeek = journey.week;
     const stamp = Date.now().toString().slice(-4);
-    const newFilename = `day${journey.dayPadded}_${newType}_${stamp}.md`;
-    const newTitle = `Day ${currentDay} ${
-      newType === "vlog" ? "Vlog" : newType === "essay" ? "Essay" : "Build Log"
-    }`;
+    const newFilename = `day${journey.dayPadded}_vlog_${stamp}.md`;
+    const newTitle = `Day ${currentDay} Studio Vlog`;
     const newContent = `# ${newTitle}\n\nDocumenting what I built, learned, and filmed today.\n\n## Key Takeaway\nType \`/time\` to drop the live timestamp or \`/\` for Markdown commands.\n`;
 
-    setSavingState("draft");
+    setSavingState("publish");
     const { data, error } = await supabase
       .from("posts")
       .insert({
         slug: slugify(`${newTitle}-${stamp}`),
         filename: newFilename,
         title: newTitle,
-        type: newType,
-        status: "draft",
+        type: "vlog",
+        status: "published",
         day_number: currentDay,
         week_number: currentWeek,
         summary: "Documenting what I built, learned, and filmed today.",
         content_md: newContent,
-        duration: newType === "essay" ? "3 MIN READ" : "03:00",
+        duration: "03:00",
         chapters: [],
-        tags: [newType.toUpperCase()],
+        tags: ["DEVLOG"],
         is_featured: false,
+        published_at: new Date().toISOString(),
       })
       .select()
       .single();
@@ -268,8 +278,44 @@ export function AdminWorkstation({
     const created = data as Post;
     setPosts((prev) => [created, ...prev]);
     loadPostIntoEditor(created);
-    pushLog(`created ${newType} ~/journal/${created.filename}`, "amber");
-    router.refresh();
+    pushLog(`created & published ~/journal/${created.filename}`, "orange");
+    setStatusMessage(`LIVE // ${created.filename.toUpperCase()} PUBLISHED`);
+    triggerSiteRevalidate();
+  };
+
+  const handleAddTag = () => {
+    const clean = tagInput
+      .trim()
+      .replace(/^#+/, "")
+      .replace(/\s+/g, "")
+      .toUpperCase();
+    if (!clean) return;
+    if (!tagsList.includes(clean)) {
+      setTagsList((prev) => [...prev, clean]);
+    }
+    setTagInput("");
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setTagsList((prev) => prev.filter((t) => t !== tagToRemove));
+  };
+
+  const handleAddChapter = () => {
+    const cleanTime = chapTimeInput.trim() || "00:00";
+    const cleanLabel = chapLabelInput.trim();
+    if (!cleanLabel) return;
+    const nextChapter: PostChapter = {
+      time: cleanTime,
+      seconds: parseTimeToSeconds(cleanTime),
+      label: cleanLabel,
+    };
+    setChaptersList((prev) => [...prev, nextChapter]);
+    setChapTimeInput("");
+    setChapLabelInput("");
+  };
+
+  const handleRemoveChapter = (idxToRemove: number) => {
+    setChaptersList((prev) => prev.filter((_, i) => i !== idxToRemove));
   };
 
   const handleRenamePost = async (post: Post) => {
@@ -300,7 +346,7 @@ export function AdminWorkstation({
     }
     setStatusMessage(`RENAMED // ${updated.filename.toUpperCase()}`);
     pushLog(`renamed ${post.filename} -> ${updated.filename}`, "amber");
-    router.refresh();
+    triggerSiteRevalidate();
   };
 
   const handleDeletePostById = async (target: Post) => {
@@ -327,7 +373,7 @@ export function AdminWorkstation({
         setFilename("untitled.md");
       }
     }
-    router.refresh();
+    triggerSiteRevalidate();
   };
 
   const persistPost = useCallback(
@@ -343,14 +389,9 @@ export function AdminWorkstation({
 
       const resolvedTitle = extractTitleFromMarkdown(contentMd, title || "Untitled Entry");
       const resolvedSummary = extractSummaryFromMarkdown(contentMd, activePost.summary);
-      const parsedTags = tagsText
-        .split(",")
-        .map((t) => t.trim().replace(/^#/, "").toUpperCase())
-        .filter(Boolean);
-      const parsedChapters = parseChaptersInput(chaptersText);
       const cleanFilename = filename.trim().endsWith(".md")
         ? filename.trim()
-        : `${filename.trim() || `wk${weekNumber}_log`}.md`;
+        : `${filename.trim() || `day${dayNumber}_vlog`}.md`;
 
       // If featuring this post, clear previous featured flag first
       if (isFeatured) {
@@ -363,7 +404,7 @@ export function AdminWorkstation({
       const payload = {
         title: resolvedTitle,
         filename: cleanFilename,
-        type,
+        type: "vlog" as PostType,
         status: targetStatus,
         day_number: Math.max(1, Number(dayNumber) || 1),
         week_number: Math.max(1, Number(weekNumber) || 1),
@@ -371,8 +412,8 @@ export function AdminWorkstation({
         content_md: contentMd,
         video_url: videoUrl.trim() || null,
         duration: duration.trim() || null,
-        chapters: parsedChapters,
-        tags: parsedTags,
+        chapters: chaptersList,
+        tags: tagsList,
         is_featured: isFeatured,
         published_at:
           targetStatus === "published"
@@ -415,11 +456,11 @@ export function AdminWorkstation({
         setStatusMessage(`SAVED DRAFT // ${updated.filename.toUpperCase()}`);
         pushLog(`saved draft ${updated.filename} to supabase`, "amber");
       }
-      router.refresh();
+      triggerSiteRevalidate();
     },
     [
       activePost,
-      chaptersText,
+      chaptersList,
       contentMd,
       dayNumber,
       duration,
@@ -427,9 +468,9 @@ export function AdminWorkstation({
       isFeatured,
       pushLog,
       supabase,
-      tagsText,
+      tagsList,
       title,
-      type,
+      triggerSiteRevalidate,
       videoUrl,
       weekNumber,
     ]
@@ -812,38 +853,15 @@ export function AdminWorkstation({
               })}
             </div>
 
-            {/* Quick Create Blog Bar */}
-            <div className="p-2 border-t border-[#322F2A] shrink-0 space-y-1.5">
+            {/* Quick Create Vlog Button */}
+            <div className="p-2 border-t border-[#322F2A] shrink-0">
               <button
                 type="button"
-                onClick={() => handleCreateNew("vlog")}
-                className="w-full py-1.5 border border-dashed border-[#4D4840] hover:border-[#E5A93C] text-[#E5A93C] hover:bg-[#22201D] text-[11px] tracking-[0.06em] transition-colors cursor-pointer"
+                onClick={handleCreateNew}
+                className="w-full py-2 border border-dashed border-[#4D4840] hover:border-[#E5A93C] text-[#E5A93C] hover:bg-[#22201D] text-[11px] tracking-[0.06em] transition-colors cursor-pointer"
               >
-                + NEW_BLOG.MD
+                + NEW_VLOG.MD
               </button>
-              <div className="grid grid-cols-3 gap-1 text-[9.5px]">
-                <button
-                  type="button"
-                  onClick={() => handleCreateNew("vlog")}
-                  className="py-1 bg-[#121110] border border-[#322F2A] hover:border-[#F06A35] text-[#F06A35] cursor-pointer"
-                >
-                  + VLOG
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCreateNew("essay")}
-                  className="py-1 bg-[#121110] border border-[#322F2A] hover:border-[#E5A93C] text-[#E5A93C] cursor-pointer"
-                >
-                  + ESSAY
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCreateNew("build")}
-                  className="py-1 bg-[#121110] border border-[#322F2A] hover:border-[#F2EFE9] text-[#9C968B] hover:text-[#F2EFE9] cursor-pointer"
-                >
-                  + BUILD
-                </button>
-              </div>
             </div>
           </section>
 
@@ -901,38 +919,19 @@ export function AdminWorkstation({
           </section>
         </div>
 
-        {/* Center Column (5 cols): WIN_03 // RAW_MARKDOWN.MD */}
+        {/* Center Column (5 cols): WIN_03 // EDITOR */}
         <section className="col-span-5 bg-[#121110] border border-[#4D4840] flex flex-col min-h-0">
-          <div className="h-7 shrink-0 bg-[#22201D] border-b border-[#322F2A] px-2.5 flex items-center justify-between text-[11px]">
-            <span className="text-[#E5A93C] font-medium">
-              WIN_03 // RAW_MARKDOWN.MD
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => editorRef.current?.insertAtCursor("\n## Section\n")}
-                className="px-1.5 py-0.5 bg-[#191816] border border-[#4D4840] text-[#F2EFE9] hover:border-[#E5A93C] text-[10px] cursor-pointer"
-              >
-                H2
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  editorRef.current?.insertAtCursor("\n```ts\n// code\n```\n")
-                }
-                className="px-1.5 py-0.5 bg-[#191816] border border-[#4D4840] text-[#F2EFE9] hover:border-[#E5A93C] text-[10px] cursor-pointer"
-              >
-                CODE
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  editorRef.current?.insertAtCursor("\n![Caption](https://)\n")
-                }
-                className="px-1.5 py-0.5 bg-[#191816] border border-[#4D4840] text-[#F2EFE9] hover:border-[#E5A93C] text-[10px] cursor-pointer"
-              >
-                IMG
-              </button>
+          <div className="h-8 shrink-0 bg-[#22201D] border-b border-[#322F2A] px-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[#E5A93C] font-medium whitespace-nowrap">
+                WIN_03 // EDITOR
+              </span>
+              <span className="text-[#9C968B] text-[10px] tabular-nums hidden xl:inline">
+                DAY {String(dayNumber).padStart(2, "0")} · WK{" "}
+                {String(weekNumber).padStart(2, "0")}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -944,150 +943,139 @@ export function AdminWorkstation({
                   }).format(new Date());
                   editorRef.current?.insertAtCursor(liveTime);
                 }}
-                className="px-1.5 py-0.5 bg-[#191816] border border-[#4D4840] text-[#E5A93C] hover:border-[#E5A93C] text-[10px] cursor-pointer"
+                title="Insert current time at cursor (or type /time)"
+                className="px-2 py-0.5 bg-[#191816] border border-[#4D4840] text-[#E5A93C] hover:border-[#E5A93C] text-[10px] whitespace-nowrap cursor-pointer"
               >
-                TIME
+                + TIME
               </button>
               <button
                 type="button"
                 onClick={() => setShowMetaDrawer((prev) => !prev)}
-                className={`px-1.5 py-0.5 border text-[10px] cursor-pointer ${
+                className={`px-2 py-0.5 border text-[10px] whitespace-nowrap cursor-pointer ${
                   showMetaDrawer
                     ? "bg-[#C2450E] border-[#C2450E] text-[#FFFFFF]"
-                    : "bg-[#191816] border-[#4D4840] text-[#E5A93C] hover:border-[#E5A93C]"
+                    : "bg-[#191816] border-[#4D4840] text-[#F2EFE9] hover:border-[#E5A93C]"
                 }`}
               >
-                META
+                {showMetaDrawer ? "DONE" : "TAGS & VIDEO"}
               </button>
             </div>
           </div>
 
-          {/* Collapsible Metadata Inspector Drawer */}
+          {/* Simplified 3-Field Details Panel (Video URL, #Hashtags, Timestamps) */}
           {showMetaDrawer && activePost ? (
             <div className="shrink-0 bg-[#191816] border-b border-[#322F2A] p-3 space-y-2.5 text-[11px] select-text">
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[9.5px] text-[#9C968B] mb-1">
-                    FILENAME
-                  </label>
-                  <input
-                    value={filename}
-                    onChange={(e) => setFilename(e.target.value)}
-                    className="w-full bg-[#121110] border border-[#4D4840] px-2 py-1 text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[9.5px] text-[#9C968B] mb-1">
-                    TYPE
-                  </label>
-                  <select
-                    value={type}
-                    onChange={(e) => setType(e.target.value as PostType)}
-                    className="w-full bg-[#121110] border border-[#4D4840] px-2 py-1 text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
-                  >
-                    <option value="vlog">VLOG</option>
-                    <option value="essay">ESSAY</option>
-                    <option value="build">BUILD</option>
-                  </select>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <div>
-                    <label className="block text-[9.5px] text-[#9C968B] mb-1">
-                      DAY
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={dayNumber}
-                      onChange={(e) => {
-                        const nextDay = Math.max(1, Number(e.target.value) || 1);
-                        setDayNumber(nextDay);
-                        setWeekNumber(Math.floor((nextDay - 1) / 7) + 1);
-                      }}
-                      className="w-full bg-[#121110] border border-[#4D4840] px-2 py-1 text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[9.5px] text-[#9C968B] mb-1">
-                      WEEK
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={weekNumber}
-                      onChange={(e) => setWeekNumber(Number(e.target.value))}
-                      className="w-full bg-[#121110] border border-[#4D4840] px-2 py-1 text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[9.5px] text-[#9C968B] mb-1">
-                      DURATION
-                    </label>
-                    <input
-                      value={duration}
-                      onChange={(e) => setDuration(e.target.value)}
-                      placeholder="04:18"
-                      className="w-full bg-[#121110] border border-[#4D4840] px-2 py-1 text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[9.5px] text-[#9C968B] mb-1">
-                    YOUTUBE / VIMEO URL
-                  </label>
-                  <input
-                    value={videoUrl}
-                    onChange={(e) => setVideoUrl(e.target.value)}
-                    placeholder="https://youtube.com/watch?v=..."
-                    className="w-full bg-[#121110] border border-[#4D4840] px-2 py-1 text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[9.5px] text-[#9C968B] mb-1">
-                    TAGS (COMMA SEPARATED)
-                  </label>
-                  <input
-                    value={tagsText}
-                    onChange={(e) => setTagsText(e.target.value)}
-                    placeholder="NEXTJS, SUPABASE, DEVLOG"
-                    className="w-full bg-[#121110] border border-[#4D4840] px-2 py-1 text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[9.5px] text-[#9C968B] mb-1">
-                  CHAPTERS (ONE PER LINE: 00:00 Hook)
-                </label>
-                <textarea
-                  rows={2}
-                  value={chaptersText}
-                  onChange={(e) => setChaptersText(e.target.value)}
-                  placeholder={"00:00 Hook\n01:30 Architecture\n03:10 Color Grade"}
-                  className="w-full bg-[#121110] border border-[#4D4840] px-2 py-1 text-[#F2EFE9] outline-none focus:border-[#E5A93C] resize-none"
+              {/* 1. Video URL */}
+              <div className="flex items-center gap-2">
+                <span className="w-[72px] shrink-0 text-[10px] text-[#9C968B]">
+                  VIDEO URL
+                </span>
+                <input
+                  value={videoUrl}
+                  onChange={(e) => setVideoUrl(e.target.value)}
+                  placeholder="Optional YouTube or Vimeo link"
+                  className="flex-1 min-w-0 bg-[#121110] border border-[#4D4840] px-2 py-1 text-[11px] text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
                 />
               </div>
 
-              <div className="flex items-center justify-between pt-1">
-                <label className="inline-flex items-center gap-2 text-[#F2EFE9] cursor-pointer">
+              {/* 2. #Hashtags */}
+              <div className="flex items-start gap-2">
+                <span className="w-[72px] shrink-0 text-[10px] text-[#E5A93C] pt-1">
+                  #TAGS
+                </span>
+                <div className="flex-1 flex flex-wrap items-center gap-1.5">
+                  {tagsList.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#22201D] border border-[#C2450E]/70 text-[#F06A35] text-[10px]"
+                    >
+                      <span>#{tag}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTag(tag)}
+                        className="text-[#9C968B] hover:text-[#FFFFFF] cursor-pointer"
+                        aria-label={`Remove #${tag}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
                   <input
-                    type="checkbox"
-                    checked={isFeatured}
-                    onChange={(e) => setIsFeatured(e.target.checked)}
-                    className="accent-[#C2450E]"
+                    value={tagInput}
+                    onChange={(e) => setTagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddTag();
+                      }
+                    }}
+                    placeholder="add tag + Enter"
+                    className="w-[120px] bg-[#121110] border border-[#4D4840] px-2 py-0.5 text-[10.5px] text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
                   />
-                  <span>FEATURE ON STUDIO TAPE</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={handleDeleteActive}
-                  className="text-[#F06A35] hover:underline cursor-pointer"
-                >
-                  DELETE ENTRY
-                </button>
+                </div>
+              </div>
+
+              {/* 3. Top Timestamps / Chapters */}
+              <div className="flex items-start gap-2">
+                <span className="w-[72px] shrink-0 text-[10px] text-[#E5A93C] pt-1">
+                  CHAPTERS
+                </span>
+                <div className="flex-1 space-y-1.5">
+                  {chaptersList.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {chaptersList.map((chap, idx) => (
+                        <span
+                          key={`${chap.time}-${chap.label}-${idx}`}
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#22201D] border border-[#4D4840] text-[#F2EFE9] text-[10px] tabular-nums"
+                        >
+                          <span className="text-[#E5A93C]">{chap.time}</span>
+                          <span>{chap.label}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveChapter(idx)}
+                            className="text-[#F06A35] hover:text-[#FFFFFF] cursor-pointer"
+                            aria-label={`Remove chapter ${chap.label}`}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      value={chapTimeInput}
+                      onChange={(e) => setChapTimeInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddChapter();
+                        }
+                      }}
+                      placeholder="00:00"
+                      className="w-[58px] bg-[#121110] border border-[#4D4840] px-1.5 py-0.5 text-[10.5px] text-[#E5A93C] tabular-nums outline-none focus:border-[#E5A93C]"
+                    />
+                    <input
+                      value={chapLabelInput}
+                      onChange={(e) => setChapLabelInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddChapter();
+                        }
+                      }}
+                      placeholder="Chapter label + Enter"
+                      className="flex-1 min-w-0 bg-[#121110] border border-[#4D4840] px-2 py-0.5 text-[10.5px] text-[#F2EFE9] outline-none focus:border-[#E5A93C]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddChapter}
+                      className="px-2 py-0.5 bg-[#C2450E] hover:bg-[#F06A35] text-[#FFFFFF] text-[10px] font-semibold cursor-pointer shrink-0"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           ) : null}
@@ -1105,12 +1093,12 @@ export function AdminWorkstation({
           </div>
 
           {/* Editor Bottom Bar */}
-          <div className="h-7 shrink-0 bg-[#191816] border-t border-[#322F2A] px-3 flex items-center justify-between text-[10.5px] tabular-nums">
-            <span className="text-[#9C968B]">
-              UTF-8 · LF · LN {cursorStats.line}, COL {cursorStats.col} · TYPE / FOR COMMANDS
+          <div className="h-7 shrink-0 bg-[#191816] border-t border-[#322F2A] px-3 flex items-center justify-between gap-2 text-[10.5px] tabular-nums whitespace-nowrap overflow-hidden">
+            <span className="text-[#9C968B] truncate">
+              LN {cursorStats.line}, COL {cursorStats.col} · TYPE / FOR COMMANDS
             </span>
-            <span className="text-[#E5A93C]">
-              {telemetry.lines} LINES · {telemetry.chars} CHARS
+            <span className="text-[#E5A93C] shrink-0">
+              {telemetry.lines}L · {telemetry.chars}C
             </span>
           </div>
         </section>
@@ -1135,11 +1123,47 @@ export function AdminWorkstation({
                 {String(weekNumber).padStart(2, "0")} ·{" "}
                 {formatPostDate(
                   activePost?.published_at ?? activePost?.created_at ?? null
-                )}{" "}
-                · {type.toUpperCase()}
+                )}
                 {duration ? ` · ${duration}` : ""}
                 {activePost ? ` · ${activePost.status.toUpperCase()}` : ""}
               </div>
+
+              {/* Live preview of Hashtags */}
+              {tagsList.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  {tagsList.map((tag) => (
+                    <span
+                      key={`prev-${tag}`}
+                      className="font-mono text-[10px] uppercase px-2 py-0.5 bg-[#FBECE4] text-[#191714] border border-[#C2450E]/60"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+
+              {/* Live preview of Top Time Chapters */}
+              {chaptersList.length > 0 ? (
+                <div className="bg-[#EFECE2] border border-[#191714] p-3 mb-4">
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {chaptersList.map((chap, idx) => (
+                      <span
+                        key={`prev-chap-${chap.time}-${idx}`}
+                        className={`font-mono text-[10px] px-2 py-0.5 tabular-nums ${
+                          idx === 0
+                            ? "bg-[#C2450E] text-[#FFFFFF]"
+                            : "bg-[#FFFFFF] text-[#191714] border border-[#DFDBD0]"
+                        }`}
+                      >
+                        {chap.time} {chap.label}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="w-full h-1 bg-[#DFDBD0]">
+                    <div className="h-full w-1/3 bg-[#C2450E]" />
+                  </div>
+                </div>
+              ) : null}
               <MarkdownPaper content={previewBody} compact />
             </div>
           </section>

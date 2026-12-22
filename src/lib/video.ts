@@ -53,23 +53,28 @@ export function formatPostDate(iso: string | null): string {
   if (!iso) return "DRAFT";
   try {
     const d = new Date(iso);
-    const datePart = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Kolkata",
-      month: "short",
-      day: "2-digit",
-      year: "numeric",
-    })
-      .format(d)
-      .toUpperCase();
-    const timePart = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Kolkata",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    })
-      .format(d)
-      .toUpperCase();
-    return `${datePart} · ${timePart}`;
+    if (Number.isNaN(d.getTime())) return "RECENT";
+
+    // Deterministic IST formatting (UTC + 5h30m) — avoids Node vs browser ICU
+    // narrow no-break space differences that trigger React hydration errors.
+    const istMs = d.getTime() + 5.5 * 60 * 60 * 1000;
+    const ist = new Date(istMs);
+
+    const months = [
+      "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+      "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    ];
+    const month = months[ist.getUTCMonth()];
+    const day = String(ist.getUTCDate()).padStart(2, "0");
+    const year = ist.getUTCFullYear();
+
+    const hours24 = ist.getUTCHours();
+    const ampm = hours24 >= 12 ? "PM" : "AM";
+    const hours12 = hours24 % 12 || 12;
+    const hh = String(hours12).padStart(2, "0");
+    const mm = String(ist.getUTCMinutes()).padStart(2, "0");
+
+    return `${month} ${day}, ${year} · ${hh}:${mm} ${ampm}`;
   } catch {
     return "RECENT";
   }
