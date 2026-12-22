@@ -773,7 +773,7 @@ export function AdminWorkstation({
                                   setRenameDraft(post.filename);
                                 }}
                                 title="Rename blog file"
-                                className="px-1 py-0.5 text-[9.5px] text-[#9C968B] hover:text-[#E5A93C] border border-transparent hover:border-[#4D4840] cursor-pointer"
+                                className="px-1.5 py-0.5 text-[9.5px] bg-[#121110] text-[#E5A93C] border border-[#4D4840] hover:border-[#E5A93C] cursor-pointer"
                               >
                                 REN
                               </button>
@@ -781,7 +781,8 @@ export function AdminWorkstation({
                                 type="button"
                                 onClick={() => setConfirmDeleteId(post.id)}
                                 title="Delete blog"
-                                className="px-1 py-0.5 text-[10px] text-[#9C968B] hover:text-[#F06A35] border border-transparent hover:border-[#F06A35]/60 cursor-pointer"
+                                aria-label={`Delete ${post.filename}`}
+                                className="px-1.5 py-0.5 text-[12px] leading-none font-bold bg-[#121110] text-[#F06A35] border border-[#F06A35]/60 hover:bg-[#C2450E] hover:text-[#FFFFFF] hover:border-[#C2450E] cursor-pointer"
                               >
                                 ×
                               </button>
@@ -931,6 +932,21 @@ export function AdminWorkstation({
                 className="px-1.5 py-0.5 bg-[#191816] border border-[#4D4840] text-[#F2EFE9] hover:border-[#E5A93C] text-[10px] cursor-pointer"
               >
                 IMG
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const liveTime = new Intl.DateTimeFormat("en-US", {
+                    timeZone: "Asia/Kolkata",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: true,
+                  }).format(new Date());
+                  editorRef.current?.insertAtCursor(liveTime);
+                }}
+                className="px-1.5 py-0.5 bg-[#191816] border border-[#4D4840] text-[#E5A93C] hover:border-[#E5A93C] text-[10px] cursor-pointer"
+              >
+                TIME
               </button>
               <button
                 type="button"

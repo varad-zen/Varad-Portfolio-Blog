@@ -18,6 +18,7 @@ import {
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import {
+  acceptCompletion,
   autocompletion,
   Completion,
   CompletionContext,
@@ -155,11 +156,11 @@ function formatNowDate(): string {
 }
 
 function slashCommandSource(context: CompletionContext): CompletionResult | null {
-  const match = context.matchBefore(/(?:^|\s)\/[a-z0-9_-]*/i);
+  const match = context.matchBefore(/(?:^|[\s([{-])\/[a-z0-9_-]*/i);
   if (!match) return null;
 
-  const leadingSpace = match.text.startsWith(" ") || match.text.startsWith("\t") || match.text.startsWith("\n") ? 1 : 0;
-  const from = match.from + leadingSpace;
+  const slashIdx = match.text.lastIndexOf("/");
+  const from = match.from + slashIdx;
 
   const currentTime = formatNowTime();
   const currentDate = formatNowDate();
@@ -167,8 +168,8 @@ function slashCommandSource(context: CompletionContext): CompletionResult | null
   const dynamicTimeCompletions: Completion[] = [
     {
       label: "/time",
-      displayLabel: "/time  Insert current time",
-      detail: currentTime,
+      displayLabel: `/time  Current time (${currentTime})`,
+      detail: "LIVE",
       type: "constant",
       boost: 100,
       apply: (view, _completion, start, end) => {
@@ -181,8 +182,8 @@ function slashCommandSource(context: CompletionContext): CompletionResult | null
     },
     {
       label: "/date",
-      displayLabel: "/date  Insert today's date",
-      detail: currentDate,
+      displayLabel: `/date  Today's date (${currentDate})`,
+      detail: "LIVE",
       type: "constant",
       boost: 97,
       apply: (view, _completion, start, end) => {
@@ -195,8 +196,8 @@ function slashCommandSource(context: CompletionContext): CompletionResult | null
     },
     {
       label: "/now",
-      displayLabel: "/now  Insert date & time",
-      detail: `${currentDate} · ${currentTime}`,
+      displayLabel: `/now  Date & time`,
+      detail: currentTime,
       type: "constant",
       boost: 96,
       apply: (view, _completion, start, end) => {
@@ -482,6 +483,10 @@ export const StarkMarkdownEditor = forwardRef<
               onPublishRef.current();
               return true;
             },
+          },
+          {
+            key: "Tab",
+            run: acceptCompletion,
           },
           ...completionKeymap,
           ...defaultKeymap,
